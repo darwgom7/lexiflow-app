@@ -225,6 +225,7 @@ body.ccon #page .seg.past,body.ccon #page .sent.past,body.ccon #page .w.past,bod
 .txacts{display:flex;align-items:center;gap:4px}
 .vtip{position:fixed;z-index:29;max-width:300px;background:var(--text);color:var(--bg);border-radius:10px;padding:5px 11px;font-size:14px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.2);pointer-events:none;isolation:isolate}
 /* each row: a small piece of the marker, so you know which saved item it is, then what it means to you */
+.vtip.vstrip{max-width:none;width:min(calc(100vw - 32px),560px)}
 .vrow{display:flex;gap:8px;align-items:flex-start;padding:2px 0}
 .vmean{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .vsw{flex:none;width:14px;height:6px;border-radius:3px;margin-top:.62em;background:rgb(var(--vc))}
@@ -722,7 +723,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.22.1';
+const VERSION='2.23.0';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -2771,18 +2772,10 @@ function wordAround(text,off){
 }
 /* the hold */
 const SEL={t:0,on:false,i:-1,a:null,b:null,x:0,y:0,eatClick:false,src:null};
-/* A meaning has to fit in its box: a selection stops at about 150 characters (whole words only).
-   Measured in characters, not words or sentences, because that is what takes room. */
-const SEL_MAX=150;
+/* No cap on what you select: you choose where it ends. Long meanings are handled where they are shown. */
 function selPaint(){
   const seg=P.segs[SEL.i];if(!seg||!SEL.a)return;
-  let s=Math.min(SEL.a.s,SEL.b.s),e=Math.max(SEL.a.e,SEL.b.e);
-  if(SEL.free&&e-s>SEL_MAX){const t=seg.text;
-    if(SEL.b.s>=SEL.a.s){let x=s+SEL_MAX;if(isW(t[x])&&isW(t[x-1]))while(x>s&&isW(t[x-1]))x--;while(x>s&&/\s/.test(t[x-1]))x--;e=Math.max(x,SEL.a.e)}
-    else{let x=e-SEL_MAX;if(isW(t[x-1])&&isW(t[x]))while(x<e&&isW(t[x]))x++;while(x<e&&/\s/.test(t[x]))x++;s=Math.min(x,SEL.a.s)}
-    if(!SEL.capped&&navigator.vibrate)try{navigator.vibrate(8)}catch(_){}
-    SEL.capped=true;
-  }else SEL.capped=false;
+  const s=Math.min(SEL.a.s,SEL.b.s),e=Math.max(SEL.a.e,SEL.b.e);
   SEL.s=s;SEL.e=e;
   SEL.range=rangeIn(SEL.root||seg.el,s-(SEL.base||0),e-(SEL.base||0));
   if(hlOK&&SEL.range)CSS.highlights.set('lxpick',new Highlight(SEL.range));
@@ -2911,6 +2904,7 @@ function vocabTip(e){
   const h=hitAt(e.clientX,e.clientY);if(!h)return;
   const here=(VOC.bySeg.get(h.i)||[]).filter(f=>h.off>=f.s&&h.off<f.e&&vocab[f.k]);if(!here.length)return;
   here.sort(vOrder);const v=vocabAt(h.i,h.off)||here[0];
+  $('vTip').classList.remove('vstrip');
   if(!tipFill(here.slice(0,3)))return;
   const end=h.base+h.root.textContent.length,rr=h.root.closest('#page')?v.r:rangeIn(h.root,Math.max(v.s,h.base)-h.base,Math.min(v.e,end)-h.base);
   tipPlace(tipAnchor(h.root,(rr||v.r).getBoundingClientRect()));
@@ -2943,13 +2937,19 @@ function autoTip(){
   if(!rows.length){tip.hidden=true;return}
   tipFill(rows);autoPlace();
 }
+/* While listening, meanings sit still in one strip just above the player (or the caption card):
+   they never follow the voice, never jump sideways and never land on unrelated words. */
+function stripTop(){
+  let top=innerHeight-12;
+  ['cc','bar','foot'].forEach(id=>{const e=$(id);if(!e||e.hidden||!e.getClientRects().length)return;const r=e.getBoundingClientRect();if(r.height&&r.top<top&&r.top>0)top=r.top});
+  return top;
+}
 function autoPlace(){
   if(!TIP.rows.length||TIP.man>Date.now())return;
-  const sp=curWordEl();
-  if(!sp||!sp.getClientRects().length){$('vTip').hidden=true;return}
-  const r=sp.getBoundingClientRect();
-  if(r.bottom<0||r.top>innerHeight){$('vTip').hidden=true;return}
-  $('vTip').hidden=false;tipPlace(tipAnchor(sp,r));
+  const tip=$('vTip');tip.classList.add('vstrip');tip.hidden=false;
+  const w=tip.offsetWidth,h=tip.offsetHeight;
+  tip.style.left=Math.round((innerWidth-w)/2)+'px';
+  tip.style.top=Math.round(Math.max(8,stripTop()-h-8))+'px';
 }
 var tipRaf=0;function autoPlaceSoon(){if(typeof TIP==='undefined'||!TIP.rows.length||tipRaf)return;tipRaf=requestAnimationFrame(()=>{tipRaf=0;requestAnimationFrame(autoPlace)})}
 window.addEventListener('scroll',autoPlaceSoon,{passive:true,capture:true});
