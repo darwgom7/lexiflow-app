@@ -226,6 +226,7 @@ body.ccon #page .seg.past,body.ccon #page .sent.past,body.ccon #page .w.past,bod
 .vtip{position:fixed;z-index:29;max-width:300px;background:var(--text);color:var(--bg);border-radius:10px;padding:5px 11px;font-size:14px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.2);pointer-events:none;isolation:isolate}
 /* each row: a small piece of the marker, so you know which saved item it is, then what it means to you */
 .vrow{display:flex;gap:8px;align-items:flex-start;padding:2px 0}
+.vmean{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .vsw{flex:none;width:14px;height:6px;border-radius:3px;margin-top:.62em;background:rgb(var(--vc))}
 .txdname{font-size:12px;color:var(--muted);min-height:16px}
 
@@ -721,7 +722,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.22.0';
+const VERSION='2.22.1';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -2770,9 +2771,9 @@ function wordAround(text,off){
 }
 /* the hold */
 const SEL={t:0,on:false,i:-1,a:null,b:null,x:0,y:0,eatClick:false,src:null};
-/* A meaning has to fit in its box: a selection stops at about 110 characters (whole words only).
+/* A meaning has to fit in its box: a selection stops at about 150 characters (whole words only).
    Measured in characters, not words or sentences, because that is what takes room. */
-const SEL_MAX=110;
+const SEL_MAX=150;
 function selPaint(){
   const seg=P.segs[SEL.i];if(!seg||!SEL.a)return;
   let s=Math.min(SEL.a.s,SEL.b.s),e=Math.max(SEL.a.e,SEL.b.e);
@@ -2892,7 +2893,12 @@ function tipFill(list){
     row.appendChild(el('span','vmean',v.m));tip.appendChild(row)});
   tip.hidden=!tip.firstChild;return !tip.hidden;
 }
-/* above the line, never on it; below only when there's no room above */
+/* above the line, never on it; below only when there's no room above.
+   In the caption card or the big subtitle it goes above the whole box, so the subtitle stays clean. */
+function tipAnchor(el,r){
+  const box=el&&el.closest&&el.closest('#cc,#fCur');if(!box)return r;
+  const b=box.getBoundingClientRect();return {left:r.left,width:r.width,top:b.top,bottom:b.bottom};
+}
 function tipPlace(r){
   const tip=$('vTip');if(tip.hidden||!r)return;
   const w=tip.offsetWidth,h=tip.offsetHeight;
@@ -2906,7 +2912,8 @@ function vocabTip(e){
   const here=(VOC.bySeg.get(h.i)||[]).filter(f=>h.off>=f.s&&h.off<f.e&&vocab[f.k]);if(!here.length)return;
   here.sort(vOrder);const v=vocabAt(h.i,h.off)||here[0];
   if(!tipFill(here.slice(0,3)))return;
-  tipPlace(v.r.getBoundingClientRect());
+  const end=h.base+h.root.textContent.length,rr=h.root.closest('#page')?v.r:rangeIn(h.root,Math.max(v.s,h.base)-h.base,Math.min(v.e,end)-h.base);
+  tipPlace(tipAnchor(h.root,(rr||v.r).getBoundingClientRect()));
   TIP.man=Date.now()+2800;clearTimeout(TX.tipT);TX.tipT=setTimeout(()=>{TIP.man=0;$('vTip').hidden=true;autoTip()},2800);
 }
 /* Meanings as you listen (the eye): when the voice enters something you saved, its meaning shows by itself.
@@ -2942,7 +2949,7 @@ function autoPlace(){
   if(!sp||!sp.getClientRects().length){$('vTip').hidden=true;return}
   const r=sp.getBoundingClientRect();
   if(r.bottom<0||r.top>innerHeight){$('vTip').hidden=true;return}
-  $('vTip').hidden=false;tipPlace(r);
+  $('vTip').hidden=false;tipPlace(tipAnchor(sp,r));
 }
 var tipRaf=0;function autoPlaceSoon(){if(typeof TIP==='undefined'||!TIP.rows.length||tipRaf)return;tipRaf=requestAnimationFrame(()=>{tipRaf=0;requestAnimationFrame(autoPlace)})}
 window.addEventListener('scroll',autoPlaceSoon,{passive:true,capture:true});
