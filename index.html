@@ -723,7 +723,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.21.0';
+const VERSION='2.21.1';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -2912,7 +2912,7 @@ function setAutoTip(on){settings.autoTip=!!on;saveSettings();trSync();TIP.seen.c
 const tipWorth=()=>[...VOC.bySeg.values()].some(a=>a.some(f=>vocab[f.k]&&vColor(f.k)!=='menta'));
 function trSync(){
   const show=tipWorth(),on=!!settings.autoTip,l=on?'Meanings show as you listen':'Meanings show when you tap';
-  ['trBtn','trFoot'].forEach(id=>{const b=$(id);if(!b)return;b.hidden=!show;b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',l);b.title=l;if(!b.firstChild)b.innerHTML=BI.meanings});
+  ['trBtn','trFoot'].forEach(id=>{const b=$(id);if(!b)return;b.hidden=!show;b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',l);b.title=l;if(!b.firstChild){const z=id==='trFoot'?20:22;b.innerHTML=BI.meanings.replace('<svg ','<svg width="'+z+'" height="'+z+'" ')}});
 }
 /* settings */
 function txmsg(t,kind){const m=$('txMsg');m.textContent=t;m.className='msg'+(kind?' '+kind:'')}
