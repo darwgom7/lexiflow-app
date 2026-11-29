@@ -174,6 +174,7 @@ body.ccon #page .seg.past,body.ccon #page .sent.past,body.ccon #page .w.past,bod
 .focus[hidden]{display:none}
 #focusExit{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;color:var(--muted)}
 .fin{max-width:640px;width:100%;text-align:center;display:flex;flex-direction:column;gap:24px}
+.fside .ccsent{background:none;padding:0}
 .fside{margin:0;font-family:var(--read);font-size:calc(17px * var(--fs,1));line-height:1.5;color:var(--muted);opacity:.75}
 .fcur{margin:0;font-family:var(--read);font-size:calc(27px * var(--fs,1));line-height:1.5;color:var(--text)}
 .speedchip{height:40px;padding:0 14px;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;border-radius:999px;border:0;background:var(--sc);color:var(--onsc);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
@@ -197,7 +198,9 @@ body.ccon #page .seg.past,body.ccon #page .sent.past,body.ccon #page .w.past,bod
 .th.light{background:#F6F6F4;color:#1C1C1C}.th.sepia{background:#F4ECD8;color:#3B3226}.th.dark{background:#111;color:#F2F2F2}
 @media (prefers-reduced-motion:reduce){.sheet,.scrim{transition:none}}
 /* Meanings: hold a word (or hold and drag across a phrase), write what it means to you */
-#page,#fCur,#ccText{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#page,#fCur,#ccText,#fPrev,#fNext{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#fCur,#ccText,#fPrev,#fNext{position:relative;isolation:isolate}
+.vlayer.vlbox{inset:auto;top:0;left:0;width:0;height:0;overflow:visible}
 ::highlight(lxpick){background-color:hsl(var(--hh) 70% 60% / .32)}
 /* saved meanings: a marker band behind the lower part of the letters, one colour each */
 #page{position:relative;isolation:isolate}
@@ -216,19 +219,14 @@ body.ccon #page .seg.past,body.ccon #page .sent.past,body.ccon #page .w.past,bod
 .txsel{font-family:var(--read);font-weight:600;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .txlab{font-size:12px;color:var(--muted);font-weight:600;margin-top:2px}
 .txsug{display:flex;flex-wrap:wrap;gap:6px;min-height:28px;align-items:center;font-size:13px;color:var(--muted)}
-.txsug button{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:4px 11px;font:inherit;font-size:13px}
+.txsug button{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:14px;padding:4px 11px;font:inherit;font-size:13px;text-align:left}
 #txIn{width:100%;font-size:16px;padding:9px 11px;border-radius:10px;border:1px solid var(--accent);background:var(--bg);color:var(--text)}
 .txrow{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
 .txacts{display:flex;align-items:center;gap:4px}
 .vtip{position:fixed;z-index:29;max-width:300px;background:var(--text);color:var(--bg);border-radius:10px;padding:5px 11px;font-size:14px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.2);pointer-events:none;isolation:isolate}
-/* each row: the saved words wearing the same marker as in the text, then what they mean to you */
-.vrow{padding:2px 0}
-.vterm{position:relative;font-family:var(--read)}
-.vterm>i{position:absolute;left:-1px;right:-1px;bottom:.12em;height:.42em;border-radius:3px;z-index:-1;background:rgb(var(--vc) / var(--va))}
-.vtip .p1{--va:.62}.vtip .w1{--va:.88}
-.vmean{margin-left:7px;color:color-mix(in srgb,var(--bg) 72%,var(--text))}
-:root[data-theme="dark"] .vterm>i{mix-blend-mode:multiply}:root[data-theme="dark"] .vtip .p1{--va:.55}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="sepia"]) .vterm>i{mix-blend-mode:multiply}:root:not([data-theme="light"]):not([data-theme="sepia"]) .vtip .p1{--va:.55}}
+/* each row: a small piece of the marker, so you know which saved item it is, then what it means to you */
+.vrow{display:flex;gap:8px;align-items:flex-start;padding:2px 0}
+.vsw{flex:none;width:14px;height:6px;border-radius:3px;margin-top:.62em;background:rgb(var(--vc))}
 .txdname{font-size:12px;color:var(--muted);min-height:16px}
 
 /* New reading: one question, three doors */
@@ -723,7 +721,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.21.1';
+const VERSION='2.22.0';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -1373,10 +1371,13 @@ const ccFocus=()=>settings.cc&&settings.ccMode==='focus';
 const ccBox=()=>ccFocus()?$('fCur'):$('ccText');
 function sentAt(i,si){const g=P.segs[i];if(!g||!g.sents[si])return '';const r=g.sents[si];return g.text.slice(r.s,r.e)}
 function ccNeighbors(i,si){
-  let prev='',next='';
-  if(si>0)prev=sentAt(i,si-1);else for(let j=i-1;j>=0;j--){const g=P.segs[j];if(g.sents.length){prev=sentAt(j,g.sents.length-1);break}}
-  if(si<P.segs[i].sents.length-1)next=sentAt(i,si+1);else for(let j=i+1;j<P.segs.length;j++){if(P.segs[j].sents.length){next=sentAt(j,0);break}}
-  $('fPrev').textContent=prev;$('fNext').textContent=next;
+  let prev=null,next=null;
+  if(si>0)prev={i,si:si-1};else for(let j=i-1;j>=0;j--){const g=P.segs[j];if(g.sents.length){prev={i:j,si:g.sents.length-1};break}}
+  if(si<P.segs[i].sents.length-1)next={i,si:si+1};else for(let j=i+1;j<P.segs.length;j++){if(P.segs[j].sents.length){next={i:j,si:0};break}}
+  P.fNb={};
+  const put=(id,at)=>{const box=$(id);box.textContent='';if(!at)return;const g=P.segs[at.i],r=g.sents[at.si];
+    const sp=el('span','ccsent fnb',g.text.slice(r.s,r.e));sp.dataset.i=String(at.i);sp.dataset.base=String(r.s);box.appendChild(sp);P.fNb[id]=at};
+  put('fPrev',prev);put('fNext',next);
 }
 function ccRender(seg,si,idx){
   const at=idx==null?P.loaded:idx;
@@ -1393,7 +1394,7 @@ function ccRender(seg,si,idx){
     const sp=el('span','w',seg.text.slice(ws,we));sp.dataset.k=String(k);inner.appendChild(sp);P.ccMap[k]=sp;p=we;
   });
   if(p<r.e)inner.appendChild(document.createTextNode(seg.text.slice(p,r.e)));
-  box.scrollTop=0;
+  box.scrollTop=0;boxBands();
 }
 function ccShow(seg,k){
   const si=seg.wsent[k];
@@ -1638,6 +1639,7 @@ $('immExit').addEventListener('click',()=>setImm(false));
 $('ccClose').addEventListener('click',()=>{settings.cc=false;saveSettings();applyCC()});
 $('fCur').addEventListener('click',e=>{
   if(SEL.eatClick){SEL.eatClick=false;return}
+  vocabTip(e);
   const w=e.target.closest('.w');if(!w)return;
   const seg=P.segs[P.loaded];if(!seg||!seg.words)return;
   const ms=seg.words[+w.dataset.k].ms;noteJump(posNow(),{i:P.loaded,ms});
@@ -1646,12 +1648,24 @@ $('fCur').addEventListener('click',e=>{
 });
 $('cc').addEventListener('click',e=>{
   if(SEL.eatClick){SEL.eatClick=false;return}
+  vocabTip(e);
   const w=e.target.closest('.w');if(!w)return;
   const seg=P.segs[P.loaded];if(!seg||!seg.words)return;
   const ms=seg.words[+w.dataset.k].ms;noteJump(posNow(),{i:P.loaded,ms});
   unfinish();audio.currentTime=ms/1000+0.001;
   if(!P.playing)play();else tick();
 });
+/* the sentences around the big subtitle: a tap goes there, a hold saves a meaning, like anywhere else */
+function goSent(at){
+  const g=P.segs[at.i];if(!g)return;
+  const st=g.words?sentStarts(g)[at.si]:null;
+  if(at.i===P.loaded&&st!=null){noteJump(posNow(),{i:at.i,ms:st});seekTo(st);return}
+  noteJump(posNow(),{i:at.i,ms:st||0});playSeg(at.i,st||0,true);
+}
+['fPrev','fNext'].forEach(id=>$(id).addEventListener('click',e=>{
+  if(SEL.eatClick){SEL.eatClick=false;return}
+  vocabTip(e);const at=P.fNb&&P.fNb[id];if(at)goSent(at);
+}));
 $('page').addEventListener('click',e=>{
   if(SEL.eatClick){SEL.eatClick=false;return} /* the end of a hold, not a tap */
   if(window.getSelection&&String(window.getSelection()).length)return; /* the reader is selecting text */
@@ -2220,7 +2234,7 @@ function basicsPeek(){BAS.until=Date.now()+3000;basicsSync()}
 document.addEventListener('click',e=>{
   if(view!=='reader'||!settings.imm||!P.playing)return;
   /* in the big subtitle view only the current sentence takes taps; the rest of it is empty space */
-  if(e.target.closest('.seg,#fCur,button,a,input,textarea,select,label,.bar,.ballfan,.sheet,.bbasics'))return;
+  if(e.target.closest('.seg,#fCur,#fPrev,#fNext,button,a,input,textarea,select,label,.bar,.ballfan,.sheet,.bbasics'))return;
   basicsPeek();
 });
 /* Phones fire resize when the address bar slides; only a real width change closes the fan. */
@@ -2706,7 +2720,25 @@ function drawVocab(){
       d.className='vb vb-'+c+(ph?' p1':' w1');d.dataset.o=String(o);d.dataset.g=c+(ph?'-p':'-w');
       d.style.cssText='left:'+(r.left-pr.left-1).toFixed(1)+'px;top:'+(r.bottom-pr.top-h*.44).toFixed(1)+'px;width:'+(r.right-r.left+2).toFixed(1)+'px;height:'+(h*.34).toFixed(1)+'px';
       frag.appendChild(d)})});
-  L.replaceChildren(frag);
+  L.replaceChildren(frag);boxBands();
+}
+/* the same markers in the caption card and the big subtitle */
+function boxBands(){
+  ['ccText','fCur','fPrev','fNext'].forEach(id=>{const box=$(id);if(!box)return;
+    let L=box.querySelector(':scope>.vlbox');
+    const sp=box.querySelector('.ccsent');
+    if(!sp||!box.offsetParent){if(L)L.remove();return}
+    if(!L){L=document.createElement('div');L.className='vlayer vlbox';L.setAttribute('aria-hidden','true');box.prepend(L)}
+    const i=+sp.dataset.i,base=+sp.dataset.base||0,end=base+sp.textContent.length,br=box.getBoundingClientRect();
+    const items=(VOC.bySeg.get(i)||[]).filter(f=>f.s<end&&f.e>base).sort((a,b)=>isPhrase(b.k)-isPhrase(a.k));
+    const frag=document.createDocumentFragment();
+    items.forEach(f=>{const r0=rangeIn(sp,Math.max(f.s,base)-base,Math.min(f.e,end)-base);if(!r0)return;
+      const ph=isPhrase(f.k),c=vColor(f.k);
+      lineRects(r0).forEach(r=>{const h=r.bottom-r.top,d=document.createElement('i');d.className='vb vb-'+c+(ph?' p1':' w1');
+        d.style.cssText='left:'+(r.left-br.left+box.scrollLeft-1).toFixed(1)+'px;top:'+(r.bottom-br.top+box.scrollTop-h*.44).toFixed(1)+'px;width:'+(r.right-r.left+2).toFixed(1)+'px;height:'+(h*.34).toFixed(1)+'px';
+        frag.appendChild(d)})});
+    L.replaceChildren(frag);
+  });
 }
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{if(VOC.bySeg.size)paintVocab()}).observe($('page'));
 /* where saved items overlap, the shortest one (usually the most specific) answers */
@@ -2722,7 +2754,7 @@ function caretAt(x,y){
 function hitAt(x,y){
   const elx=document.elementFromPoint(x,y);if(!elx||!elx.closest)return null;
   let root=elx.closest('#page .seg'),base=0;
-  if(!root){root=elx.closest('#fCur .ccsent,#ccText .ccsent');if(root)base=+root.dataset.base||0}
+  if(!root){root=elx.closest('#fCur .ccsent,#ccText .ccsent,#fPrev .ccsent,#fNext .ccsent');if(root)base=+root.dataset.base||0}
   if(!root)return null;
   const c=caretAt(x,y);if(!c||!root.contains(c.node))return null;
   const i=+root.dataset.i,seg=P.segs[i];if(!seg)return null;
@@ -2738,9 +2770,19 @@ function wordAround(text,off){
 }
 /* the hold */
 const SEL={t:0,on:false,i:-1,a:null,b:null,x:0,y:0,eatClick:false,src:null};
+/* A meaning has to fit in its box: a selection stops at about 110 characters (whole words only).
+   Measured in characters, not words or sentences, because that is what takes room. */
+const SEL_MAX=110;
 function selPaint(){
   const seg=P.segs[SEL.i];if(!seg||!SEL.a)return;
-  const s=Math.min(SEL.a.s,SEL.b.s),e=Math.max(SEL.a.e,SEL.b.e);SEL.s=s;SEL.e=e;
+  let s=Math.min(SEL.a.s,SEL.b.s),e=Math.max(SEL.a.e,SEL.b.e);
+  if(SEL.free&&e-s>SEL_MAX){const t=seg.text;
+    if(SEL.b.s>=SEL.a.s){let x=s+SEL_MAX;if(isW(t[x])&&isW(t[x-1]))while(x>s&&isW(t[x-1]))x--;while(x>s&&/\s/.test(t[x-1]))x--;e=Math.max(x,SEL.a.e)}
+    else{let x=e-SEL_MAX;if(isW(t[x-1])&&isW(t[x]))while(x<e&&isW(t[x]))x++;while(x<e&&/\s/.test(t[x]))x++;s=Math.min(x,SEL.a.s)}
+    if(!SEL.capped&&navigator.vibrate)try{navigator.vibrate(8)}catch(_){}
+    SEL.capped=true;
+  }else SEL.capped=false;
+  SEL.s=s;SEL.e=e;
   SEL.range=rangeIn(SEL.root||seg.el,s-(SEL.base||0),e-(SEL.base||0));
   if(hlOK&&SEL.range)CSS.highlights.set('lxpick',new Highlight(SEL.range));
 }
@@ -2771,7 +2813,7 @@ function holdMove(x,y,e){
   if(SEL.t&&Math.hypot(x-SEL.x,y-SEL.y)>10){clearTimeout(SEL.t);SEL.t=0}
 }
 function holdUp(){clearTimeout(SEL.t);SEL.t=0;if(SEL.on)selEnd()}
-[$('page'),$('fCur'),$('ccText')].forEach(pg=>{
+[$('page'),$('fCur'),$('ccText'),$('fPrev'),$('fNext')].forEach(pg=>{
 pg.addEventListener('touchstart',e=>{SEL.tt=Date.now();if(e.touches.length!==1){clearTimeout(SEL.t);return}const t=e.touches[0];holdDown(t.clientX,t.clientY,'touch')},{passive:true});
 pg.addEventListener('touchmove',e=>{const t=e.touches[0];if(t)holdMove(t.clientX,t.clientY,e)},{passive:false});
 pg.addEventListener('touchend',e=>{if(SEL.on&&e.cancelable)e.preventDefault();holdUp()});
@@ -2846,9 +2888,8 @@ const vOrder=(a,b)=>a.s-b.s||(b.e-b.s)-(a.e-a.s);
 function tipFill(list){
   const tip=$('vTip');tip.textContent='';
   list.forEach(f=>{const v=vocab[f.k];if(!v)return;
-    const row=el('div','vrow'),t=el('span','vterm'),m=el('i','vb-'+vColor(f.k)+(isPhrase(f.k)?' p1':' w1'));
-    t.appendChild(m);t.appendChild(document.createTextNode(v.t||f.k));
-    row.appendChild(t);row.appendChild(el('span','vmean',v.m));tip.appendChild(row)});
+    const row=el('div','vrow');row.appendChild(el('i','vsw vb-'+vColor(f.k)));
+    row.appendChild(el('span','vmean',v.m));tip.appendChild(row)});
   tip.hidden=!tip.firstChild;return !tip.hidden;
 }
 /* above the line, never on it; below only when there's no room above */
