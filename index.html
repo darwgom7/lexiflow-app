@@ -726,7 +726,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.24.0';
+const VERSION='2.24.1';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -2941,6 +2941,8 @@ function autoTip(){
   clearTimeout(TIP.t);
   const tip=$('vTip');
   if(!settings.autoTip||TX.open||view!=='reader'){if(TIP.rows.length&&!TIP.man){TIP.rows=[];tip.hidden=true}TIP.seen.clear();return}
+  /* a panel is open over the reading (options, new reading…): the meaning waits behind it */
+  if(document.querySelector('.sheet:not([hidden]),#scrim:not([hidden])')){tip.hidden=true;TIP.sig='';return}
   const seg=P.segs[P.loaded],w=seg&&seg.words&&seg.words[P.cur],now=Date.now();
   const act=w?(VOC.bySeg.get(P.loaded)||[]).filter(f=>f.s<w.e&&w.s<f.e&&vocab[f.k]&&vColor(f.k)!=='menta'):[];
   const ids=new Set(act.map(f=>P.loaded+':'+f.s+':'+f.k));
@@ -3057,8 +3059,8 @@ function paintSheet(){
   const sp=$('speeds');sp.textContent='';
   SPEEDS.forEach(r=>{const b=el('button','pill',fmtRate(r));b.type='button';b.setAttribute('aria-pressed',String(r===settings.rate));b.addEventListener('click',()=>setRate(r));sp.appendChild(b)});
 }
-function openSheet(){paintSheet();$('scrim').hidden=false;$('sheet').hidden=false;requestAnimationFrame(()=>{$('scrim').classList.add('open');$('sheet').classList.add('open')})}
-function closeSheet(){$('scrim').classList.remove('open');$('sheet').classList.remove('open');setTimeout(()=>{$('scrim').hidden=true;$('sheet').hidden=true},reduced?0:240)}
+function openSheet(){paintSheet();$('scrim').hidden=false;$('sheet').hidden=false;autoTip();requestAnimationFrame(()=>{$('scrim').classList.add('open');$('sheet').classList.add('open')})}
+function closeSheet(){$('scrim').classList.remove('open');$('sheet').classList.remove('open');setTimeout(()=>{$('scrim').hidden=true;$('sheet').hidden=true;autoTip()},reduced?0:240)}
 
 /* Change the reader from anywhere. In a reading, the current part is read again by the new voice
    from the start of the sentence you were on. */
