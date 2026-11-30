@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Lab · Voces ElevenLabs</title>
+<style>
+:root{--bg:#F6F6F4;--card:#fff;--text:#1C1C1C;--muted:#6b6b68;--line:#e3e3e0;--accent:#1E88E5;--on:#a9d3f0;--sent:#d6ebf8;--bad:#c62828}
+@media (prefers-color-scheme:dark){:root{--bg:#111;--card:#1b1b1b;--text:#EDEDED;--muted:#9a9a96;--line:#2c2c2c;--on:#2f5f86;--sent:#1d3346}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px 16px 180px;max-width:720px;margin:0 auto}
+h1{font-size:20px;margin:6px 0 2px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+input,textarea,select{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:120px;resize:vertical;font-family:Georgia,serif;line-height:1.6}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>input{flex:1;min-width:160px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:9px 16px;cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:#fff}
+button[disabled]{opacity:.5;cursor:default}
+button[aria-pressed="true"]{background:var(--sent);border-color:var(--accent)}
+.voices{display:flex;flex-wrap:wrap;gap:8px;max-height:260px;overflow:auto;padding:2px}
+.voice{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;background:var(--bg)}
+.voice[aria-pressed="true"]{border-color:var(--accent);background:var(--sent)}
+.voice b{font-weight:600}
+.voice small{color:var(--muted)}
+.voice .pv{border:none;background:none;padding:2px 6px;font-size:14px}
+.msg{font-size:14px;color:var(--muted);margin:8px 0 0;min-height:1.2em}
+.msg.bad{color:var(--bad)}
+.read{font-family:Georgia,serif;font-size:20px;line-height:1.9;margin:0}
+.read .w{border-radius:4px;padding:1px 0;transition:background .08s}
+.read .w.on{background:var(--on)}
+.player{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.cost{font-size:14px;color:var(--muted)}
+.cost b{color:var(--text)}
+</style>
+</head>
+<body>
+<h1>Lab · Voces de ElevenLabs</h1>
+<p class="sub">Página de prueba, aparte de Lexi. Tu llave se guarda solo en este celular.</p>
+
+<section>
+  <h2>1 · Llave</h2>
+  <div class="row"><input id="key" type="password" autocomplete="off" placeholder="Pegá tu llave de API (sk_…)"><button id="saveKey">Guardar</button></div>
+  <p class="msg" id="keyMsg"></p>
+</section>
+
+<section>
+  <h2>2 · Voz</h2>
+  <div class="row" style="margin-bottom:10px"><button id="loadVoices">Cargar voces</button><span class="msg" id="voiceMsg" style="margin:0"></span></div>
+  <div class="voices" id="voices"></div>
+  <p class="msg">▶ al lado de cada voz es la muestra de ElevenLabs: no gasta créditos.</p>
+</section>
+
+<section>
+  <h2>3 · Modelo</h2>
+  <select id="model">
+    <option value="eleven_multilingual_v2" data-rate="1">Multilingual v2 · la más natural · 1 crédito por carácter</option>
+    <option value="eleven_flash_v2_5" data-rate="0.5">Flash v2.5 · rápida · 0.5 créditos por carácter</option>
+    <option value="eleven_turbo_v2_5" data-rate="0.5">Turbo v2.5 · 0.5 créditos por carácter</option>
+    <option value="eleven_v3" data-rate="1">v3 · la más expresiva · si tu cuenta la permite</option>
+  </select>
+</section>
+
+<section>
+  <h2>4 · Texto</h2>
+  <textarea id="text">Hardships and challenges have always been a part of human life. However, you will be amazed at the number of pitfalls an individual can withstand and bravely move forward.</textarea>
+  <p class="msg" id="est"></p>
+  <div class="row"><button class="main" id="gen">Generar voz</button></div>
+  <p class="msg" id="genMsg"></p>
+</section>
+
+<section id="out" hidden>
+  <h2>5 · Escuchá y mirá el resaltado</h2>
+  <p class="read" id="read"></p>
+  <p class="msg" id="timing"></p>
+</section>
+
+<div class="player" id="player" hidden>
+  <button class="main" id="play">▶ Play</button>
+  <button data-rate="0.8">0.8x</button><button data-rate="1" aria-pressed="true">1.0x</button><button data-rate="1.2">1.2x</button>
+  <span class="cost" id="cost"></span>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const API='https://api.elevenlabs.io/v1';
+const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const S={key:LS.get('lab.eleven.key',''),voice:LS.get('lab.eleven.voice',null),total:LS.get('lab.eleven.total',0),cache:new Map(),words:[],raf:0};
+const audio=new Audio();audio.preload='auto';
+
+/* 1 · key */
+$('key').value=S.key;
+const keyMsg=()=>{$('keyMsg').textContent=S.key?'Llave guardada en este celular (termina en …'+S.key.slice(-4)+').':'Sin llave todavía.'};keyMsg();
+$('saveKey').onclick=()=>{S.key=$('key').value.trim();LS.set('lab.eleven.key',S.key);keyMsg();if(S.key)loadVoices()};
+
+function say(id,t,bad){const e=$(id);e.textContent=t||'';e.classList.toggle('bad',!!bad)}
+async function api(path,opt){
+  if(!S.key)throw new Error('Primero guardá tu llave arriba.');
+  const r=await fetch(API+path,Object.assign({},opt,{headers:Object.assign({'xi-api-key':S.key},opt&&opt.headers||{})}));
+  if(!r.ok){
+    let d='';try{const j=await r.json();d=(j.detail&&(j.detail.message||j.detail.status||j.detail))||'';if(typeof d!=='string')d=JSON.stringify(d)}catch(e){}
+    const st=r.status;
+    if(st===401)throw new Error('La llave no sirve o le falta un permiso. '+d);
+    if(st===429)throw new Error('Demasiadas peticiones o te quedaste sin créditos. '+d);
+    if(st===422||st===400)throw new Error('ElevenLabs no aceptó la petición (puede ser el modelo). '+d);
+    throw new Error('Error '+st+'. '+d);
+  }
+  return r.json();
+}
+
+/* 2 · voices */
+let VOICES=[];
+async function loadVoices(){
+  say('voiceMsg','Cargando…');
+  try{
+    const j=await api('/voices');VOICES=j.voices||[];paintVoices();
+    say('voiceMsg',VOICES.length+' voces. Tocá una para escogerla.');
+  }catch(e){say('voiceMsg',e.message+' (¿activaste Voices: Read en la llave?)',true)}
+}
+function paintVoices(){
+  const box=$('voices');box.textContent='';
+  VOICES.forEach(v=>{
+    const l=v.labels||{},b=document.createElement('div');b.className='voice';b.setAttribute('role','button');b.tabIndex=0;
+    b.setAttribute('aria-pressed',String(S.voice&&S.voice.id===v.voice_id));
+    const info=[l.accent,l.gender,l.age].filter(Boolean).join(' · ');
+    b.innerHTML='<span><b></b> <small></small></span>';b.querySelector('b').textContent=v.name;b.querySelector('small').textContent=info;
+    b.onclick=()=>{S.voice={id:v.voice_id,name:v.name};LS.set('lab.eleven.voice',S.voice);paintVoices();est()};
+    if(v.preview_url){const p=document.createElement('button');p.className='pv';p.textContent='▶';p.setAttribute('aria-label','Muestra de '+v.name);
+      p.onclick=ev=>{ev.stopPropagation();const a=new Audio(v.preview_url);a.play().catch(()=>{})};b.appendChild(p)}
+    box.appendChild(b);
+  });
+}
+$('loadVoices').onclick=loadVoices;
+if(S.key)loadVoices();
+
+/* 3-4 · estimate */
+const rate=()=>+($('model').selectedOptions[0].dataset.rate||1);
+function est(){
+  const n=$('text').value.length;
+  $('est').textContent=n+' caracteres ≈ '+Math.ceil(n*rate())+' créditos con este modelo'+(S.voice?' · voz: '+S.voice.name:' · escogé una voz arriba');
+}
+$('text').oninput=est;$('model').onchange=est;est();
+
+/* generate */
+$('gen').onclick=async()=>{
+  const text=$('text').value.trim(),model=$('model').value;
+  if(!S.voice){say('genMsg','Escogé una voz primero.',true);return}
+  if(!text){say('genMsg','Escribí o pegá un texto.',true);return}
+  const ck=S.voice.id+'|'+model+'|'+text;
+  if(S.cache.has(ck)){show(S.cache.get(ck),true);return}
+  $('gen').disabled=true;say('genMsg','Generando…');
+  const t0=performance.now();
+  try{
+    const j=await api('/text-to-speech/'+encodeURIComponent(S.voice.id)+'/with-timestamps?output_format=mp3_44100_128',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,model_id:model})});
+    const ms=Math.round(performance.now()-t0);
+    const res={j,ms,cost:Math.ceil(text.length*rate()),model:$('model').selectedOptions[0].textContent.split(' · ')[0],voice:S.voice.name};
+    S.cache.set(ck,res);S.total+=res.cost;LS.set('lab.eleven.total',S.total);
+    show(res,false);
+  }catch(e){say('genMsg',e.message,true)}
+  finally{$('gen').disabled=false}
+};
+
+/* words from the character timings: each word runs from its first letter's start to its last letter's end */
+function show(res,again){
+  const a=res.j.alignment||res.j.normalized_alignment;
+  if(!a||!a.characters){say('genMsg','Llegó el audio pero sin tiempos.',true);return}
+  const str=a.characters.join(''),st=a.character_start_times_seconds,en=a.character_end_times_seconds;
+  const read=$('read');read.textContent='';S.words=[];
+  let p=0;const re=/\S+/g;let m;
+  while((m=re.exec(str))){
+    if(m.index>p)read.appendChild(document.createTextNode(str.slice(p,m.index)));
+    const sp=document.createElement('span');sp.className='w';sp.textContent=m[0];read.appendChild(sp);
+    S.words.push({el:sp,s:st[m.index],e:en[m.index+m[0].length-1]});p=m.index+m[0].length;
+  }
+  if(p<str.length)read.appendChild(document.createTextNode(str.slice(p)));
+  const bin=atob(res.j.audio_base64),buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+  if(audio.src)URL.revokeObjectURL(audio.src);
+  audio.src=URL.createObjectURL(new Blob([buf],{type:'audio/mpeg'}));
+  $('out').hidden=false;$('player').hidden=false;
+  $('timing').textContent=S.words.length+' palabras con tiempo'+(again?' · audio guardado, esta vez no gastó créditos':' · ElevenLabs tardó '+(res.ms/1000).toFixed(1)+' s en responder');
+  $('cost').innerHTML='Esta prueba ≈ <b>'+(again?0:res.cost)+'</b> créditos · '+res.voice+' · '+res.model+' · total en el lab ≈ <b>'+S.total+'</b>';
+  say('genMsg',again?'Ya la tenías: reproduciendo sin gastar.':'Listo.');
+  $('out').scrollIntoView({behavior:'smooth',block:'start'});
+  audio.currentTime=0;audio.play().catch(()=>{});
+}
+
+/* playback + highlight */
+let cur=-1;
+function tick(){
+  const t=audio.currentTime;let k=-1;
+  for(let i=0;i<S.words.length;i++){if(S.words[i].s<=t)k=i;else break}
+  if(k!==cur){if(cur>=0&&S.words[cur])S.words[cur].el.classList.remove('on');if(k>=0)S.words[k].el.classList.add('on');cur=k}
+  if(!audio.paused)S.raf=requestAnimationFrame(tick);
+}
+audio.onplay=()=>{$('play').textContent='❚❚ Pausa';cancelAnimationFrame(S.raf);S.raf=requestAnimationFrame(tick)};
+audio.onpause=()=>{$('play').textContent='▶ Play';tick()};
+audio.onended=()=>{$('play').textContent='▶ Otra vez'};
+$('play').onclick=()=>{if(audio.paused)audio.play().catch(()=>{});else audio.pause()};
+document.querySelectorAll('[data-rate]').forEach(b=>{if(b.tagName!=='BUTTON')return;b.onclick=()=>{audio.playbackRate=+b.dataset.rate;document.querySelectorAll('.player [data-rate]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}});
+/* tap a word: play from there */
+$('read').onclick=e=>{const w=S.words.find(x=>x.el===e.target);if(w){audio.currentTime=w.s;audio.play().catch(()=>{})}};
+</script>
+</body>
+</html>

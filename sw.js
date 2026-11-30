@@ -1,6 +1,6 @@
 /* LexiFlow service worker: keeps the app itself available offline.
    Saved audio lives in IndexedDB, not here. Bump VERSION on every release. */
-const VERSION = 'lexiflow-2.24.1';
+const VERSION = 'lexiflow-2.24.2';
 const SHARE = 'lexiflow-share';
 const SHELL = ['./', './index.html', './speech-sdk.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
@@ -36,6 +36,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  /* lab/ holds separate test pages: never cache them, never let them stand in for the app */
+  if (new URL(req.url).pathname.includes('/lab/')) return;
   if (req.mode === 'navigate') {
     /* The page: newest version when online, saved copy when offline. */
     /* no-cache: ask the server every time (cheap when nothing changed), so a new release shows
