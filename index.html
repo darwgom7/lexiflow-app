@@ -348,6 +348,23 @@ body.focuson #immExit{visibility:hidden}
 .chips::-webkit-scrollbar,.srow::-webkit-scrollbar{display:none}
 .chip{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;font-weight:700;font-size:13px;white-space:nowrap;color:var(--text);flex:none}
 .chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+/* Library | Notebook: two halves of the same home */
+.hseg{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.hseg button{flex:1;height:40px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-weight:700;font-size:14px}
+.hseg button[aria-pressed="true"]{background:var(--bg);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+/* the Notebook: everything you saved, in one flat pile, grouped by its colour */
+.nbgrp{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.03em;text-transform:uppercase;margin-top:6px}
+.nbgrp i{width:14px;height:6px;border-radius:3px;background:rgb(var(--vc))}
+.nbcard{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 12px 14px;text-align:left;color:var(--text)}
+.nbbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;cursor:pointer}
+.nbt{font-family:var(--read);font-size:17px;line-height:1.5}
+.nbt span{background:linear-gradient(transparent 76%,rgb(var(--vc) / var(--va)) 76%,rgb(var(--vc) / var(--va)) 92%,transparent 92%);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.nbm{font-size:14px;color:var(--text);opacity:.82}
+.nbsrc{align-self:flex-start;font-size:12px;color:var(--muted);padding:0;border:0;background:none;font:inherit;font-size:12px;text-align:left}
+button.nbsrc{color:var(--accent);font-weight:600}
+.nbplay{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--text);display:inline-flex;align-items:center;justify-content:center;padding:0}
+.nbplay[aria-busy="true"]{opacity:.5}
 .shelf{display:flex;flex-direction:column;gap:12px}
 .shead{display:flex;align-items:baseline;justify-content:space-between}
 .shead h2{margin:0;font-size:17px;font-weight:700}
@@ -741,7 +758,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.28.1';
+const VERSION='2.29.0';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -1172,6 +1189,14 @@ function renderHome(){
     const b=el('button','primary','Open Settings');b.type='button';b.style.alignSelf='flex-start';b.addEventListener('click',openSettings);
     c.appendChild(b);h.appendChild(c);
   }
+  const nVoc=Object.keys(vocab).length;
+  if(docs.length||nVoc){
+    const sw=el('div','hseg');sw.setAttribute('role','group');sw.setAttribute('aria-label','Library or Notebook');
+    [['library','Library'],['notebook','Notebook'+(nVoc?' · '+nVoc:'')]].forEach(([k,l])=>{const b=el('button',null,l);b.type='button';b.setAttribute('aria-pressed',String(homeTab()===k));
+      b.addEventListener('click',()=>{if(homeTab()===k)return;settings.homeTab=k;saveSettings();renderHome();window.scrollTo(0,0)});sw.appendChild(b)});
+    h.appendChild(sw);
+    if(homeTab()==='notebook'){renderNotebook(h);return}
+  }
   const fab=el('button','fab','+ New reading');fab.type='button';fab.addEventListener('click',()=>openAdd());
   if(!docs.length){
     h.appendChild(el('h1',null,'Start your first reading.'));
@@ -1195,6 +1220,67 @@ function renderHome(){
     cols.forEach(c=>h.appendChild(shelf(c.name,c.docs,c.name)));
     if(loose.length)h.appendChild(shelf('Other readings',loose,''));
   }else h.appendChild(shelf('Your library',docs,null));
+}
+const homeTab=()=>settings.homeTab==='notebook'?'notebook':'library';
+/* ---------- the Notebook ---------- */
+/* Where a saved item shows up is never stored: it is looked up in the readings each time, like the bands on the page,
+   so deleting a reading can't leave a broken link behind. */
+function vocabRe(k){return new RegExp('(?<![\\p{L}\\p{N}])'+k.split(' ').map(esc).join('\\s+')+'(?![\\p{L}\\p{N}])','iu')}
+function vocabWhere(k){const re=vocabRe(k);return byRecent(docs).filter(d=>re.test(String(d.raw||'').replace(/[’‘]/g,"'")))}
+let nbFilter='all';
+function renderNotebook(h){
+  const keys=Object.keys(vocab),words=keys.filter(k=>!isPhrase(k)).length,phr=keys.length-words;
+  if(!keys.length){
+    h.appendChild(el('h1',null,'Your Notebook is empty.'));
+    h.appendChild(el('p','muted','Hold a word while you read, or drag across a phrase, and save what it means to you. It lands here.'));
+    return;
+  }
+  const ch=el('div','chips');
+  [['all','All'],['words','Words '+words],['phrases','Phrases '+phr]].forEach(([k,l])=>{const b=el('button','chip',l);b.type='button';b.setAttribute('aria-pressed',String(nbFilter===k));
+    b.addEventListener('click',()=>{nbFilter=k;renderHome()});ch.appendChild(b)});
+  h.appendChild(ch);
+  const shown=keys.filter(k=>nbFilter==='all'||(nbFilter==='phrases')===isPhrase(k));
+  if(!shown.length){h.appendChild(el('p','muted',nbFilter==='phrases'?'No phrases yet. Drag across a few words while you read to save one.':'No single words yet.'));return}
+  const st=el('div','stack');st.style.gap='10px';
+  VCOL.forEach(c=>{
+    const list=shown.filter(k=>vColor(k)===c).sort((a,b)=>(vocab[b].at||0)-(vocab[a].at||0));if(!list.length)return;
+    const g=el('div','nbgrp vb-'+c);g.appendChild(el('i'));g.appendChild(document.createTextNode(VNAME[c]+' · '+list.length));st.appendChild(g);
+    list.forEach(k=>st.appendChild(nbCard(k)));
+  });
+  h.appendChild(st);
+}
+function nbCard(k){
+  const v=vocab[k],ph=isPhrase(k),c=vColor(k);
+  const card=el('div','nbcard vb-'+c),body=el('div','nbbody');
+  body.tabIndex=0;body.setAttribute('role','button');body.setAttribute('aria-label','Edit '+v.t);
+  const t=el('div','nbt'),sp=el('span',null,v.t);sp.style.setProperty('--va',ph?'.55':'1');t.appendChild(sp);body.appendChild(t);
+  body.appendChild(el('div','nbm',v.m));
+  const edit=()=>txEdit(v.t);
+  body.addEventListener('click',e=>{if(!e.target.closest('.nbsrc'))edit()});
+  body.addEventListener('keydown',e=>{if(e.target===body&&(e.key==='Enter'||e.key===' ')){e.preventDefault();edit()}});
+  const where=vocabWhere(k);
+  if(where.length){
+    const b=el('button','nbsrc',where.length===1?'From: '+where[0].title+' ›':'In '+where.length+' readings · '+where[0].title+' ›');b.type='button';
+    b.addEventListener('click',()=>openAtVocab(where[0].id,k));body.appendChild(b);
+  }else if(v.src==='you')body.appendChild(el('span','nbsrc','Added by you'));
+  const play=el('button','nbplay');play.type='button';play.setAttribute('aria-label','Hear '+v.t);
+  play.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>';
+  play.addEventListener('click',()=>hearText(v.t,play));
+  card.append(body,play);return card;
+}
+/* the same voice as the readings; the audio is kept on the device, so hearing it again costs nothing */
+async function hearText(text,btn){
+  if(!hasKey()){note('Add your Azure key in Settings to hear this.',true);return}
+  if(btn)btn.setAttribute('aria-busy','true');
+  try{const rec=await getAudio(text,voiceName());if(tester.src)URL.revokeObjectURL(tester.src);tester.src=URL.createObjectURL(rec.blob);tester.play().catch(()=>{})}
+  catch(e){note(e.message,true)}finally{if(btn)btn.removeAttribute('aria-busy')}
+}
+/* "From: …": open that reading and play the sentence where it is; "Back to where you were" returns to your place */
+function openAtVocab(id,k){
+  openDoc(id);const re=vocabRe(k);
+  for(let i=0;i<P.segs.length;i++){const g=P.segs[i],m=re.exec(g.text.replace(/[’‘]/g,"'"));if(!m)continue;
+    let si=g.sents.findIndex(x=>m.index<x.e);if(si<0)si=0;
+    g.el.scrollIntoView({block:'center'});goSent({i,si});return}
 }
 let editingId=null;
 const findDoc=id=>docs.find(x=>x.id===id)||null;
@@ -2899,7 +2985,9 @@ document.addEventListener('mouseup',()=>{if(SEL.src==='mouse')holdUp()});
 /* the popup */
 const TX={open:false,was:false,text:'',key:'',run:0};
 function txPlace(){
-  const box=$('txPop');if(box.hidden||!SEL.range)return;
+  const box=$('txPop');if(box.hidden)return;
+  /* opened from the Notebook: no words on the page to sit next to, so it sits in the middle */
+  if(!SEL.range){const vv=window.visualViewport,vh=vv?vv.height:innerHeight,top0=vv?vv.offsetTop:0;box.style.top=Math.round(Math.max(8,(vh-box.offsetHeight)/2)+top0)+'px';return}
   const rs=[...SEL.range.getClientRects()],r=rs.length?rs[rs.length-1]:SEL.range.getBoundingClientRect(),first=rs.length?rs[0]:r;
   const vv=window.visualViewport,vh=vv?vv.height:innerHeight,top0=vv?vv.offsetTop:0,h=box.offsetHeight;
   let y=r.bottom+10;
@@ -2918,6 +3006,16 @@ function txOpen(){
   $('txPop').hidden=false;TX.open=true;txPlace();
   loadSuggestions(text,TX.run);
 }
+/* the same box, for something already saved, from the Notebook */
+function txEdit(text){
+  selClear();TX.text=text;TX.key=normV(text);TX.run++;TX.was=false;
+  const saved=vocab[TX.key];
+  $('txSel').textContent=text;$('txIn').value=saved?saved.m:'';$('txDel').hidden=!saved;
+  TX.c=saved?vColor(TX.key):'coral';paintDots();
+  $('txPop').hidden=false;TX.open=true;txPlace();
+  loadSuggestions(text,TX.run);
+}
+function vocabChanged(){save('lexiflow.vocab',vocab);vocabRefresh();if(view==='home')renderHome()}
 async function loadSuggestions(text,run){
   const box=$('txSug');box.textContent='';
   if(!trn.key){box.textContent='Add a Translator key in Settings to see suggestions.';txPlace();return}
@@ -2938,13 +3036,14 @@ function txClose(quiet){
 }
 $('txSave').addEventListener('click',()=>{
   const m=$('txIn').value.trim();
-  if(m)vocab[TX.key]={t:TX.text,m,c:TX.c,at:Date.now()};else delete vocab[TX.key];
-  save('lexiflow.vocab',vocab);txClose();vocabRefresh();
+  const old=vocab[TX.key];
+  if(m)vocab[TX.key]=Object.assign({},old,{t:TX.text,m,c:TX.c,at:old&&old.at||Date.now()});else delete vocab[TX.key];
+  txClose();vocabChanged();
 });
 function paintDots(){$('txDots').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===TX.c)));$('txDName').textContent=VNAME[TX.c]||''}
 $('txDots').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;TX.c=b.dataset.c;paintDots()});
 $('txIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('txSave').click()}});
-$('txDel').addEventListener('click',()=>{delete vocab[TX.key];save('lexiflow.vocab',vocab);txClose();vocabRefresh()});
+$('txDel').addEventListener('click',()=>{delete vocab[TX.key];txClose();vocabChanged()});
 $('txCopy').addEventListener('click',()=>{try{navigator.clipboard.writeText(TX.text)}catch(e){}});
 $('txHear').addEventListener('click',async()=>{
   if(!hasKey()){note('Add your Azure key in Settings to hear this.',true);return}
