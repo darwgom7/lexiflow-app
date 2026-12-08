@@ -202,14 +202,15 @@ body.ccon #page .seg.past,body.ccon #page .sent.past,body.ccon #page .w.past,bod
 #fCur,#ccText,#fPrev,#fNext{position:relative;isolation:isolate}
 .vlayer.vlbox{inset:auto;top:0;left:0;width:0;height:0;overflow:visible}
 ::highlight(lxpick){background-color:hsl(var(--hh) 70% 60% / .32)}
-/* saved meanings: a marker band behind the lower part of the letters, one colour each */
+/* saved meanings: one thin marker band under the letters, the same for a word, a phrase or a paragraph; only the colour changes.
+   Phrases are painted first and words on top, inside one layer, so a word inside a phrase shows its own colour with no cutting. */
 #page{position:relative;isolation:isolate}
 .vlayer{position:absolute;inset:0;pointer-events:none;z-index:2;mix-blend-mode:multiply}
 /* like a real marker: on light paper it multiplies (text stays dark), on dark it lightens */
 :root[data-theme="dark"] .vlayer{mix-blend-mode:screen}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="sepia"]) .vlayer{mix-blend-mode:screen}}
 .vb{position:absolute;border-radius:3px;background:rgb(var(--vc) / var(--va))}
-.p1{--va:.42}.w1{--va:.8}
+.p1{--va:.36}.w1{--va:1}
 .vb-coral{--vc:255 123 107}.vb-miel{--vc:246 185 59}.vb-menta{--vc:45 204 154}.vb-cielo{--vc:93 173 236}.vb-lavanda{--vc:166 140 242}
 .txdots{display:flex;gap:12px;margin:2px 0 2px}
 .txdots button{width:28px;height:28px;border-radius:50%;border:2px solid var(--card);box-shadow:0 0 0 1px var(--line);padding:0}
@@ -729,7 +730,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.26.0';
+const VERSION='2.27.0';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -2726,7 +2727,7 @@ function drawVocab(){
   items.forEach((f,o)=>{const ph=isPhrase(f.k),c=vColor(f.k);
     lineRects(f.r).forEach(r=>{const h=r.bottom-r.top,d=document.createElement('i');
       d.className='vb vb-'+c+(ph?' p1':' w1');d.dataset.o=String(o);d.dataset.g=c+(ph?'-p':'-w');
-      d.style.cssText='left:'+(r.left-pr.left-1).toFixed(1)+'px;top:'+(r.bottom-pr.top-h*.44).toFixed(1)+'px;width:'+(r.right-r.left+2).toFixed(1)+'px;height:'+(h*.34).toFixed(1)+'px';
+      d.style.cssText='left:'+(r.left-pr.left-1).toFixed(1)+'px;top:'+(r.bottom-pr.top-h*.26).toFixed(1)+'px;width:'+(r.right-r.left+2).toFixed(1)+'px;height:'+(h*.16).toFixed(1)+'px';
       frag.appendChild(d)})});
   L.replaceChildren(frag);boxBands();
 }
@@ -2743,7 +2744,7 @@ function boxBands(){
     items.forEach(f=>{const r0=rangeIn(sp,Math.max(f.s,base)-base,Math.min(f.e,end)-base);if(!r0)return;
       const ph=isPhrase(f.k),c=vColor(f.k);
       lineRects(r0).forEach(r=>{const h=r.bottom-r.top,d=document.createElement('i');d.className='vb vb-'+c+(ph?' p1':' w1');
-        d.style.cssText='left:'+(r.left-br.left+box.scrollLeft-1).toFixed(1)+'px;top:'+(r.bottom-br.top+box.scrollTop-h*.44).toFixed(1)+'px;width:'+(r.right-r.left+2).toFixed(1)+'px;height:'+(h*.34).toFixed(1)+'px';
+        d.style.cssText='left:'+(r.left-br.left+box.scrollLeft-1).toFixed(1)+'px;top:'+(r.bottom-br.top+box.scrollTop-h*.26).toFixed(1)+'px;width:'+(r.right-r.left+2).toFixed(1)+'px;height:'+(h*.16).toFixed(1)+'px';
         frag.appendChild(d)})});
     L.replaceChildren(frag);
   });
