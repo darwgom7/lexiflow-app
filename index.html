@@ -357,6 +357,13 @@ body.focuson #immExit{visibility:hidden}
 .chip:hover{border-color:var(--accent)}
 .chip[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
 /* Library | Notebook: two halves of the same home */
+/* "More settings": folded by default */
+.more{border-top:1px solid var(--line);padding-top:6px}
+.more>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:48px;font-weight:700;cursor:pointer}
+.more>summary::-webkit-details-marker{display:none}
+.more>summary::after{content:"";width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:6px;transition:transform .2s}
+.more[open]>summary::after{transform:rotate(-135deg)}
+.more>.stack{margin-top:8px}
 .hseg{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
 .hseg button{flex:1;height:40px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-weight:700;font-size:14px}
 .hseg button[aria-pressed="true"]{background:var(--bg);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -621,22 +628,9 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
     <div class="stack">
       <h2 class="label">Floating ball</h2>
       <p class="muted small">Hide the bars with the corners button at the top of a reading, or press H. The ball stays as your remote: tap to play or pause, hold it for more buttons, and drag it to either side.</p>
-      <div class="two">
-        <label class="field" for="bTap">Tap<select id="bTap"></select></label>
-        <label class="field" for="bDbl">Double tap<select id="bDbl"></select></label>
-        <label class="field" for="bLong">Long press<select id="bLong"></select></label>
-      </div>
-      <div class="stack" style="gap:6px">
-        <span class="muted small" style="font-weight:700">Buttons in the menu</span>
-        <span class="muted small">Phones show up to 6. Extra ones go under the last button.</span>
-        <div class="blist" id="bList"></div>
-        <div><button class="linkbtn" id="bReset" type="button">Reset buttons</button></div>
-      </div>
       <label class="field" for="bSize">Size
         <select id="bSize"><option value="0.85">Small</option><option value="1">Medium</option><option value="1.15">Large</option></select>
       </label>
-      <label class="check" for="bWith"><input id="bWith" type="checkbox"> Show the ball when the bars are visible too</label>
-      <label class="check" for="bTuck"><input id="bTuck" type="checkbox"> Tuck it into the edge after 5 seconds without use</label>
       <label class="check" for="bFoot"><input id="bFoot" type="checkbox"> Show time left at the bottom when the bars are hidden</label>
     </div>
 
@@ -658,10 +652,31 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
         <input id="importFile" type="file" accept="application/json,.json" hidden>
       </div>
       <p class="msg" id="libMsg" role="status"></p>
+    </div>
+    <!-- the fine settings live here, folded: nothing removed, nothing behaves differently -->
+    <details class="more">
+      <summary>More settings</summary>
+      <div class="stack">
+      <h2 class="label">Floating ball</h2>
+      <div class="two">
+        <label class="field" for="bTap">Tap<select id="bTap"></select></label>
+        <label class="field" for="bDbl">Double tap<select id="bDbl"></select></label>
+        <label class="field" for="bLong">Long press<select id="bLong"></select></label>
+      </div>
+      <div class="stack" style="gap:6px">
+        <span class="muted small" style="font-weight:700">Buttons in the menu</span>
+        <span class="muted small">Phones show up to 6. Extra ones go under the last button.</span>
+        <div class="blist" id="bList"></div>
+        <div><button class="linkbtn" id="bReset" type="button">Reset buttons</button></div>
+      </div>
+      <label class="check" for="bWith"><input id="bWith" type="checkbox"> Show the ball when the bars are visible too</label>
+      <label class="check" for="bTuck"><input id="bTuck" type="checkbox"> Tuck it into the edge after 5 seconds without use</label>
+      <h2 class="label">Library</h2>
       <label class="field" for="homeStyle">Library home
         <select id="homeStyle"><option value="shelves">Shelves with covers</option><option value="list">Simple list</option></select>
       </label>
-    </div>
+      </div>
+    </details>
     <p class="muted small" id="version"></p>
   </section>
 </main>
@@ -772,7 +787,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.32.1';
+const VERSION='2.33.0';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
