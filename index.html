@@ -770,7 +770,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.31.0';
+const VERSION='2.32.0';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -1101,6 +1101,7 @@ function show(name){
   $('settingsBtn').hidden=name==='settings';
   document.body.classList.toggle('reading',name==='reader');
   if(name!=='reader')document.body.classList.remove('study');
+  if(name==='editor')EDIT0=edSnap();
   ballSync();
   window.scrollTo(0,0);
 }
@@ -2476,7 +2477,14 @@ $('bReset').addEventListener('click',()=>{settings.ball.btns=BALL_DEF.btns.slice
 $('brand').addEventListener('click',()=>{homeCol=undefined;renderHome();show('home')});
 $('settingsBtn').addEventListener('click',openSettings);
 $('closeSettings').addEventListener('click',()=>{renderHome();show('home')});
-$('cancelEdit').addEventListener('click',()=>{renderHome();show('home')});
+/* leaving the editor with something typed or pasted asks first, by button or by the back gesture */
+let EDIT0='';
+const edSnap=()=>['docTitle','docSub','docCol','docText'].map(id=>$(id).value).join('\u0001');
+function leaveEditor(){
+  if(edSnap()!==EDIT0&&$('docText').value.trim()&&!confirm(editingId?'Discard your changes?':'Discard this reading?'))return false;
+  renderHome();show('home');return true;
+}
+$('cancelEdit').addEventListener('click',leaveEditor);
 $('saveDoc').addEventListener('click',saveReading);
 $('docText').addEventListener('paste',e=>{
   const cd=e.clipboardData;if(!cd)return;
@@ -3273,6 +3281,39 @@ async function takeSharedShots(n){
   else{openAdd();addMsg('The screenshots did not come through. Pick them with Screenshots.')}
 }
 $('back').addEventListener('click',()=>{renderHome();show('home')});
+/* ---------- back: the phone's gesture closes the innermost thing, one per swipe ----------
+   One function decides, in this order, what is open and closes only that; the "‹" buttons do the same things.
+   While the app is anywhere but the plain Library, one spare entry waits in the browser's history: the gesture
+   uses it up, goBack closes one thing, and the entry is put back if there is still somewhere to go back to. */
+function goBack(){
+  if(TX.open){txClose();return true}
+  if(RP.open){closeReaderPicker();return true}
+  if(ADD.open){closeAdd();return true}
+  if(!$('sheet').hidden){closeSheet();return true}
+  if(fanOpen()){closeFan();return true}
+  if(view==='reader'&&settings.imm){setImm(false);return true}
+  if(view==='reader'){renderHome();show('home');return true}
+  if(view==='editor')return leaveEditor()||true;
+  if(view==='settings'){renderHome();show('home');return true}
+  if(view==='home'&&homeCol!==undefined){homeCol=undefined;renderHome();window.scrollTo(0,0);return true}
+  if(view==='home'&&homeTab()==='notebook'){settings.homeTab='library';saveSettings();renderHome();window.scrollTo(0,0);return true}
+  return false;
+}
+const atRoot=()=>view==='home'&&homeTab()==='library'&&homeCol===undefined&&!TX.open&&!RP.open&&!ADD.open&&$('sheet').hidden&&!fanOpen();
+const BK={armed:false,skip:false};
+function backSync(){
+  if(!atRoot()){if(!BK.armed){history.pushState({lexiBack:1},'');BK.armed=true}}
+  else if(BK.armed){BK.armed=false;BK.skip=true;history.back()}
+}
+window.addEventListener('popstate',()=>{
+  if(BK.skip){BK.skip=false;return}
+  if(!BK.armed)return;
+  BK.armed=false;
+  if(!goBack()){history.back();return}
+  backSync();
+});
+/* anything that opens or closes starts with a touch, a click or a key: check after each one */
+['click','pointerup','keyup'].forEach(t=>document.addEventListener(t,()=>setTimeout(backSync,320),true));
 $('editCur').addEventListener('click',()=>{if(P.doc)editReading(P.doc.id)});
 $('offlineBtn').addEventListener('click',saveOffline);
 $('playBtn').addEventListener('click',()=>{P.playing?pauseAudio():play()});
