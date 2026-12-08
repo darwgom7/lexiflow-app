@@ -369,7 +369,9 @@ body.focuson #immExit{visibility:hidden}
 .nbt span{background:linear-gradient(transparent 76%,rgb(var(--vc) / var(--va)) 76%,rgb(var(--vc) / var(--va)) 92%,transparent 92%);-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .nbm{font-size:14px;color:var(--text);opacity:.82}
 .nbsrc{align-self:flex-start;font-size:12px;color:var(--muted);padding:0;border:0;background:none;font:inherit;font-size:12px;text-align:left}
-button.nbsrc{color:var(--accent);font-weight:600}
+button.nbsrc{color:var(--accent);font-weight:600;display:flex;gap:4px;max-width:100%;min-width:0}
+/* a long reading title stays on one line, the arrow always shows */
+.nbsrct{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .nbplay{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--text);display:inline-flex;align-items:center;justify-content:center;padding:0}
 .nbplay[aria-busy="true"]{opacity:.5}
 .nbside{display:flex;flex-direction:column;gap:8px}
@@ -770,7 +772,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.32.0';
+const VERSION='2.32.1';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -1276,7 +1278,8 @@ function nbCard(k){
   body.addEventListener('keydown',e=>{if(e.target===body&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open()}});
   const where=vocabWhere(k);
   if(where.length){
-    const b=el('button','nbsrc',where.length===1?'From: '+where[0].title+' ›':'In '+where.length+' readings · '+where[0].title+' ›');b.type='button';
+    const b=el('button','nbsrc');b.type='button';
+    b.append(el('span','nbsrct',where.length===1?'From: '+where[0].title:'In '+where.length+' readings · '+where[0].title),el('span',null,'›'));
     b.addEventListener('click',()=>openAtVocab(where[0].id,k));body.appendChild(b);
   }else if(v.src==='you')body.appendChild(el('span','nbsrc','Added by you'));
   const play=el('button','nbplay');play.type='button';play.setAttribute('aria-label','Hear '+v.t);
