@@ -729,7 +729,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.25.0';
+const VERSION='2.26.0';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -2900,20 +2900,32 @@ function bottomLimit(){
   ['cc','bar','foot'].forEach(id=>{const e=$(id);if(!e||e.hidden||!e.getClientRects().length)return;const r=e.getBoundingClientRect();if(r.height&&r.top<top&&r.top>0)top=r.top});
   return top;
 }
-function tipPlaceAt(item,block){
+function tipPlaceAt(item,block,card){
   const tip=$('vTip');if(tip.hidden||!item)return;
+  /* on the caption card (CC or the big subtitle) it rests on the card's top edge, as wide as the card,
+     and its point aims down at the word in the card, so it never covers the page or the subtitle */
+  tip.style.maxWidth=card&&block?Math.round(Math.max(220,block.width))+'px':'';
   const w=tip.offsetWidth,h=tip.offsetHeight,cx=item.left+Math.min(item.width,160)/2;
-  const left=Math.round(Math.max(8,Math.min(innerWidth-w-8,cx-28)));
-  const hi=Math.min(item.top,block?block.top:item.top),lo=Math.max(item.bottom,block?block.bottom:item.bottom),floor=bottomLimit();
-  let top,up=false;
-  if(hi-h-10>=8)top=hi-h-10;
-  else if(lo+10+h<=floor){top=lo+10;up=true}
-  else top=Math.max(8,hi-h-10);
+  let left,top,up=false,tail;
+  if(card&&block){
+    left=Math.max(Math.max(8,block.left),Math.min(Math.min(innerWidth-8,block.right)-w,cx-w/2));
+    if(block.top-h-9>=8)top=block.top-h-9;
+    else{top=Math.min(block.bottom+9,bottomLimit()-h);up=true}
+    tail=!item.fake;
+  }else{
+    left=Math.max(8,Math.min(innerWidth-w-8,cx-28));
+    const hi=Math.min(item.top,block?block.top:item.top),lo=Math.max(item.bottom,block?block.bottom:item.bottom),floor=bottomLimit();
+    if(hi-h-10>=8)top=hi-h-10;
+    else if(lo+10+h<=floor){top=lo+10;up=true}
+    else top=Math.max(8,hi-h-10);
+    /* the point only when the box sits right at the word; when it had to clear the whole sentence, the colour links them */
+    tail=up?Math.abs(lo-item.bottom)<=4:Math.abs(hi-item.top)<=4;
+  }
+  left=Math.round(left);
   tip.style.left=left+'px';tip.style.top=Math.round(top)+'px';
   tip.style.setProperty('--tx',Math.round(Math.max(14,Math.min(w-14,cx-left)))+'px');
   tip.classList.toggle('up',up);
-  /* the point only when the box sits right at the word; when it had to clear the whole sentence, the colour links them */
-  tip.classList.toggle('notail',up?Math.abs(lo-item.bottom)>4:Math.abs(hi-item.top)>4);
+  tip.classList.toggle('notail',!tail);
 }
 /* where the reading is: the caption card or big subtitle when they're on, else the sentence on the page */
 function readBlock(el){
@@ -2928,7 +2940,7 @@ function vocabTip(e){
   here.sort(vOrder);const v=vocabAt(h.i,h.off)||here[0];
   if(!tipFill(here.slice(0,3)))return;TIP.sig='';
   const end=h.base+h.root.textContent.length,rr=h.root.closest('#page')?v.r:rangeIn(h.root,Math.max(v.s,h.base)-h.base,Math.min(v.e,end)-h.base);
-  tipPlaceAt((rr||v.r).getClientRects()[0],readBlock(h.root));
+  tipPlaceAt((rr||v.r).getClientRects()[0],readBlock(h.root),!!(h.root&&h.root.closest&&h.root.closest('#cc,#fCur')));
   TIP.man=Date.now()+2800;clearTimeout(TX.tipT);TX.tipT=setTimeout(()=>{TIP.man=0;$('vTip').hidden=true;autoTip()},2800);
 }
 /* Meanings as you listen (the eye): when the voice enters something you saved, its meaning shows by itself.
@@ -2965,14 +2977,14 @@ function autoTip(){
 }
 function autoPlace(){
   if(!TIP.rows.length||TIP.man>Date.now())return;
-  const tip=$('vTip'),f=TIP.rows[0];let item=null,block=null;
+  const tip=$('vTip'),f=TIP.rows[0];let item=null,block=null,card=false;
   if(settings.cc){
     const sp=curWordEl(),box=sp&&sp.closest&&sp.closest('#cc,#fCur');
-    if(box){block=box.getBoundingClientRect();
+    if(box){block=box.getBoundingClientRect();card=true;
       const c=box.querySelector('.ccsent');
       if(c&&+c.dataset.i===P.loaded){const base=+c.dataset.base||0,end=base+c.textContent.length;
         if(f.s<end&&f.e>base){const r=rangeIn(c,Math.max(f.s,base)-base,Math.min(f.e,end)-base);if(r)item=r.getClientRects()[0]}}
-      if(!item)item={left:block.left+block.width/2-1,width:2,top:block.top,bottom:block.bottom};
+      if(!item)item={left:block.left+block.width/2-1,width:2,top:block.top,bottom:block.bottom,fake:1};
     }
   }
   if(!item){
@@ -2980,7 +2992,7 @@ function autoPlace(){
     item=rs[0];block=readBlock(null);
   }
   if(item.bottom<0||item.top>innerHeight){tip.hidden=true;return}
-  tip.hidden=false;tipPlaceAt(item,block);
+  tip.hidden=false;tipPlaceAt(item,block,card);
 }
 var tipRaf=0;function autoPlaceSoon(){if(typeof TIP==='undefined'||!TIP.rows.length||tipRaf)return;tipRaf=requestAnimationFrame(()=>{tipRaf=0;requestAnimationFrame(autoPlace)})}
 window.addEventListener('scroll',autoPlaceSoon,{passive:true,capture:true});
