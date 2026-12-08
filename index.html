@@ -217,6 +217,9 @@ body.ccon #page .seg.past,body.ccon #page .sent.past,body.ccon #page .w.past,bod
 .txdots button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--text)}
 
 .txpop{position:fixed;z-index:30;left:12px;right:12px;max-width:440px;margin:0 auto;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 34px rgba(0,0,0,.22);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.txnew{box-sizing:border-box;width:100%;min-height:64px;resize:none;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);padding:10px 12px;font-family:var(--read);font-weight:600;font-size:16px;line-height:1.4}
+.txnew:focus{outline:none;border-color:var(--accent)}
+.txhint{font-size:12px;color:var(--muted)}
 .txsel{font-family:var(--read);font-weight:600;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .txlab{font-size:12px;color:var(--muted);font-weight:600;margin-top:2px}
 .txsug{display:flex;flex-wrap:wrap;gap:6px;min-height:28px;align-items:center;font-size:13px;color:var(--muted)}
@@ -695,12 +698,15 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <button class="jump" id="jump" type="button" hidden></button>
 <div class="txpop" id="txPop" role="dialog" aria-label="Meaning" hidden>
   <div class="txsel" id="txSel"></div>
+  <label class="txlab" for="txNew" id="txNewLab" hidden>Word or phrase</label>
+  <textarea class="txnew" id="txNew" rows="2" maxlength="300" autocomplete="off" spellcheck="true" placeholder="Type or paste it in English" hidden></textarea>
   <div class="txlab" id="txSugLab">Suggested</div>
   <div class="txsug" id="txSug"></div>
   <label class="txlab" for="txIn">Your meaning</label>
   <input id="txIn" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Write what it means to you">
   <div class="txlab">Color</div>
   <div class="txdots" id="txDots" role="group" aria-label="Color"><button type="button" data-c="coral" aria-label="Don't know it yet" aria-pressed="false" style="background:rgb(255 123 107)"></button><button type="button" data-c="miel" aria-label="Sort of" aria-pressed="false" style="background:rgb(246 185 59)"></button><button type="button" data-c="menta" aria-label="Got it" aria-pressed="false" style="background:rgb(45 204 154)"></button><button type="button" data-c="cielo" aria-label="Sky" aria-pressed="false" style="background:rgb(93 173 236)"></button><button type="button" data-c="lavanda" aria-label="Lavender" aria-pressed="false" style="background:rgb(166 140 242)"></button></div><div class="txdname" id="txDName"></div>
+  <div class="txhint" id="txHint" hidden>One word is saved as a word, more as a phrase.</div>
   <div class="txrow">
     <span class="txacts">
       <button class="iconbtn" id="txHear" type="button" aria-label="Hear it" title="Hear it"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
@@ -758,7 +764,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.29.0';
+const VERSION='2.30.0';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -1230,6 +1236,7 @@ function vocabWhere(k){const re=vocabRe(k);return byRecent(docs).filter(d=>re.te
 let nbFilter='all';
 function renderNotebook(h){
   const keys=Object.keys(vocab),words=keys.filter(k=>!isPhrase(k)).length,phr=keys.length-words;
+  const fab=el('button','fab','+ Add');fab.type='button';fab.setAttribute('aria-label','Add a word or phrase');fab.addEventListener('click',txAdd);h.appendChild(fab);
   if(!keys.length){
     h.appendChild(el('h1',null,'Your Notebook is empty.'));
     h.appendChild(el('p','muted','Hold a word while you read, or drag across a phrase, and save what it means to you. It lands here.'));
@@ -1241,7 +1248,7 @@ function renderNotebook(h){
   h.appendChild(ch);
   const shown=keys.filter(k=>nbFilter==='all'||(nbFilter==='phrases')===isPhrase(k));
   if(!shown.length){h.appendChild(el('p','muted',nbFilter==='phrases'?'No phrases yet. Drag across a few words while you read to save one.':'No single words yet.'));return}
-  const st=el('div','stack');st.style.gap='10px';
+  const st=el('div','stack');st.style.gap='10px';st.style.paddingBottom='84px'; /* room so "+ Add" never covers the last card */
   VCOL.forEach(c=>{
     const list=shown.filter(k=>vColor(k)===c).sort((a,b)=>(vocab[b].at||0)-(vocab[a].at||0));if(!list.length)return;
     const g=el('div','nbgrp vb-'+c);g.appendChild(el('i'));g.appendChild(document.createTextNode(VNAME[c]+' · '+list.length));st.appendChild(g);
@@ -2998,7 +3005,7 @@ function txPlace(){
 function txOpen(){
   const seg=P.segs[SEL.i];if(!seg||SEL.s==null)return;
   const text=seg.text.slice(SEL.s,SEL.e).replace(/\s+/g,' ').trim();if(!text)return;
-  TX.text=text;TX.key=normV(text);TX.run++;
+  txMode(false);TX.text=text;TX.key=normV(text);TX.run++;
   TX.was=!!P.playing;if(P.playing)pauseAudio();
   const saved=vocab[TX.key];
   $('txSel').textContent=text;$('txIn').value=saved?saved.m:'';$('txDel').hidden=!saved;
@@ -3007,8 +3014,25 @@ function txOpen(){
   loadSuggestions(text,TX.run);
 }
 /* the same box, for something already saved, from the Notebook */
+function txMode(add){TX.add=add;$('txSel').hidden=add;$('txNew').hidden=!add;$('txNewLab').hidden=!add;$('txHint').hidden=!add}
+/* "+ Add" in the Notebook: the same box, with a field for the word or phrase. One word is a word, more is a phrase. */
+function txAdd(){
+  selClear();txMode(true);TX.text='';TX.key='';TX.run++;TX.was=false;
+  $('txNew').value='';$('txIn').value='';$('txDel').hidden=true;$('txSug').textContent='Suggestions show once you type it.';
+  TX.c='coral';paintDots();
+  $('txPop').hidden=false;TX.open=true;txPlace();$('txNew').focus();
+}
+$('txNew').addEventListener('input',()=>{
+  const t=$('txNew').value.replace(/\s+/g,' ').trim();TX.text=t;TX.key=normV(t);TX.run++;
+  const saved=t&&vocab[TX.key];
+  if(saved&&!$('txIn').value){$('txIn').value=saved.m;TX.c=vColor(TX.key);paintDots()}
+  clearTimeout(TX.st);const run=TX.run;
+  if(!t){$('txSug').textContent='Suggestions show once you type it.';return}
+  TX.st=setTimeout(()=>{if(run===TX.run)loadSuggestions(t,run)},700);
+});
+$('txNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('txIn').focus()}});
 function txEdit(text){
-  selClear();TX.text=text;TX.key=normV(text);TX.run++;TX.was=false;
+  selClear();txMode(false);TX.text=text;TX.key=normV(text);TX.run++;TX.was=false;
   const saved=vocab[TX.key];
   $('txSel').textContent=text;$('txIn').value=saved?saved.m:'';$('txDel').hidden=!saved;
   TX.c=saved?vColor(TX.key):'coral';paintDots();
@@ -3036,8 +3060,13 @@ function txClose(quiet){
 }
 $('txSave').addEventListener('click',()=>{
   const m=$('txIn').value.trim();
+  if(TX.add){
+    /* adding needs both: what it is and what it means. Already saved? it's the same item, updated, never a copy */
+    if(!TX.text){$('txNew').focus();return}
+    if(!m){$('txIn').focus();return}
+  }
   const old=vocab[TX.key];
-  if(m)vocab[TX.key]=Object.assign({},old,{t:TX.text,m,c:TX.c,at:old&&old.at||Date.now()});else delete vocab[TX.key];
+  if(m)vocab[TX.key]=Object.assign(TX.add&&!old?{src:'you'}:{},old,{t:old&&old.t||TX.text,m,c:TX.c,at:old&&old.at||Date.now()});else delete vocab[TX.key];
   txClose();vocabChanged();
 });
 function paintDots(){$('txDots').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===TX.c)));$('txDName').textContent=VNAME[TX.c]||''}
@@ -3046,6 +3075,7 @@ $('txIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();
 $('txDel').addEventListener('click',()=>{delete vocab[TX.key];txClose();vocabChanged()});
 $('txCopy').addEventListener('click',()=>{try{navigator.clipboard.writeText(TX.text)}catch(e){}});
 $('txHear').addEventListener('click',async()=>{
+  if(!TX.text)return;
   if(!hasKey()){note('Add your Azure key in Settings to hear this.',true);return}
   const b=$('txHear');b.disabled=true;
   try{const rec=await getAudio(TX.text,voiceName());tester.src=URL.createObjectURL(rec.blob);tester.play().catch(()=>{})}
