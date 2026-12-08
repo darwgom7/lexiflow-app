@@ -266,7 +266,18 @@ body.imm.reading .foot{display:flex;align-items:center}
 .gtrack{position:absolute;left:0;right:0;top:-1px;height:3px;background:color-mix(in srgb,var(--accent) 18%,transparent);pointer-events:none}
 .gtrack i{display:block;height:100%;width:var(--gp,0%);background:var(--accent);transition:width .3s linear}
 .foot .gtrack{left:4px;right:4px;top:-7px;height:2px;border-radius:2px;overflow:hidden}
-body.imm.reading .bar>.gtrack{display:none}
+body.imm.reading .bar>.gtrack,body.imm.reading .bar>.gseek{display:none}
+/* dragging the reading line: a taller invisible strip takes the finger; while dragging the line thickens, a dot rides it
+   and the dark box (same as the meanings box) says where you will land. A plain tap goes through to what is under it. */
+.gseek{position:absolute;left:0;right:0;top:-14px;height:28px;touch-action:none;z-index:3;cursor:pointer;outline:none}
+.foot .gseek{left:4px;right:4px;top:-20px}
+.gseek b{display:none;position:absolute;left:var(--sp,0%);top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+body.seeking .gseek b{display:block}
+body.seeking .gtrack{transform:scaleY(2)}
+body.seeking .gtrack i{width:var(--sp,0%);transition:none}
+.gseek:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);border-radius:6px}
+.seektip b{display:block;font-weight:700}
+.seektip span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
 .readhead .track{display:none}
 /* The way out of immersive mode lives at the end of the bottom line, where text never runs over it. */
 body.imm.reading:not(.foot-on) :is(#footLeft,#footPart,#footPct){visibility:hidden}
@@ -730,7 +741,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.27.0';
+const VERSION='2.28.0';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -1325,8 +1336,67 @@ function progress(){
   const left=timeLeft(),txt='Part '+(P.i+1)+' of '+P.segs.length+(left?' · '+left:'');
   if(txt!==P.leftShown){P.leftShown=txt;$('progText').textContent=txt;$('footLeft').textContent=left||'';$('footPart').textContent='Part '+(P.i+1)+' of '+P.segs.length}
   const pc=Math.round(f/n*100)+'%';if(pc!==P.pctShown){P.pctShown=pc;$('footPct').textContent=pc}
+  document.querySelectorAll('.gseek').forEach(g=>{g.setAttribute('aria-valuenow',String(Math.round(f*100)));g.setAttribute('aria-valuetext',pc+', '+txt)});
   ballPaint();playRing();
 }
+/* ---------- dragging the reading line ---------- */
+/* a point on the line → the sentence there: the same weights as the percentage, so 50 % of the line is half the reading */
+function seekAt(f){
+  const lens=P.segs.map(s=>Math.max(1,(s.text||'').length)),tot=lens.reduce((a,b)=>a+b,0)||1;
+  let c=Math.max(0,Math.min(1,f))*tot,i=0;
+  while(i<lens.length-1&&c>=lens[i]){c-=lens[i];i++}
+  const seg=P.segs[i];c=Math.min(c,lens[i]-1);
+  let si=seg.sents.findIndex(x=>c<x.e);if(si<0)si=seg.sents.length-1;
+  return {i,si};
+}
+function seekLabel(t,f){
+  const seg=P.segs[t.i],x=seg.sents[t.si]||{s:0,e:seg.text.length},w=seg.text.slice(x.s,x.e).trim().split(/\s+/);
+  return {head:'Part '+(t.i+1)+' of '+P.segs.length+' · '+Math.round(f*100)+'%',line:w.slice(0,7).join(' ')+(w.length>7?'…':'')};
+}
+function seekGo(t){
+  const g=P.segs[t.i];if(!g)return;
+  const st=g.words?sentStarts(g)[t.si]:null;
+  if(t.i===P.loaded&&audio.src&&st!=null){noteJump(posNow(),{i:t.i,ms:st});seekTo(st);return}
+  noteJump(posNow(),{i:t.i,ms:st!=null?st:0});playSeg(t.i,st!=null?st:{si:t.si},true);
+}
+function seekSetup(track){
+  const z=document.createElement('div');z.className='gseek';z.tabIndex=0;z.appendChild(document.createElement('b'));
+  z.setAttribute('role','slider');z.setAttribute('aria-label','Reading position');z.setAttribute('aria-valuemin','0');z.setAttribute('aria-valuemax','100');
+  track.after(z);
+  let S=null;
+  const tip=()=>{let e=$('seekTip');if(!e){e=document.createElement('div');e.id='seekTip';e.className='vtip seektip';e.hidden=true;document.body.appendChild(e)}return e};
+  const at=x=>{const r=z.getBoundingClientRect();return r.width?(x-r.left)/r.width:0};
+  const show=x=>{
+    const r=z.getBoundingClientRect(),f=Math.max(0,Math.min(1,at(x)));S.t=seekAt(f);
+    document.body.style.setProperty('--sp',(f*100).toFixed(2)+'%');
+    const L=seekLabel(S.t,f),e=tip();e.replaceChildren(el('b','',L.head),el('span','',L.line));e.hidden=false;
+    e.style.maxWidth=Math.min(300,innerWidth-16)+'px';
+    const w=e.offsetWidth,h=e.offsetHeight,cx=r.left+f*r.width,left=Math.round(Math.max(8,Math.min(innerWidth-w-8,cx-w/2)));
+    e.style.left=left+'px';e.style.top=Math.round(r.top-h-6)+'px';
+    e.style.setProperty('--tx',Math.round(Math.max(14,Math.min(w-14,cx-left)))+'px');
+  };
+  const end=go=>{
+    if(!S)return;const t=S.t,was=S.drag;
+    if(S.drag){document.body.classList.remove('seeking');tip().hidden=true}
+    S=null;if(go&&was&&t)seekGo(t);
+  };
+  z.addEventListener('pointerdown',e=>{if(!P.segs.length||e.button>0)return;S={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false,t:null};try{z.setPointerCapture(e.pointerId)}catch(_){}});
+  z.addEventListener('pointermove',e=>{
+    if(!S||e.pointerId!==S.id)return;
+    if(!S.drag){if(Math.abs(e.clientX-S.x)<6)return;S.drag=true;document.body.classList.add('seeking');$('vTip').hidden=true}
+    show(e.clientX);
+  });
+  z.addEventListener('pointerup',e=>{
+    if(!S||e.pointerId!==S.id)return;
+    if(S.drag){end(true);return}
+    /* only a drag counts: a plain tap goes to whatever is under the strip (a word, a button) */
+    const x=e.clientX,y=e.clientY;S=null;z.style.pointerEvents='none';const u=document.elementFromPoint(x,y);z.style.pointerEvents='';
+    if(u&&u!==z)u.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:x,clientY:y,view:window}));
+  });
+  z.addEventListener('pointercancel',()=>end(false));
+  z.addEventListener('lostpointercapture',()=>end(false));
+}
+document.querySelectorAll('.gtrack').forEach(seekSetup);
 /* ---------- time estimates ---------- */
 const MS_PER_WORD=380; /* about 160 words a minute at 1.0x */
 const countWords=t=>(String(t).match(/[A-Za-zÀ-ÿ0-9’']+/g)||[]).length;
@@ -1477,6 +1547,8 @@ async function loadAndPlay(tok,i,seg,ms,want){
   }
   if(tok!==P.tok)return;
   applyRec(i,rec);
+  /* a jump to a sentence of a part that had no timings yet: now that it has them, go to where that sentence starts */
+  if(ms&&typeof ms==='object')ms=(seg.words?sentStarts(seg)[ms.si]:0)||0;
   if(P.loaded!==i){
     if(P.url)URL.revokeObjectURL(P.url);
     P.url=URL.createObjectURL(rec.blob);
