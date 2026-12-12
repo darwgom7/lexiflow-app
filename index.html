@@ -336,11 +336,11 @@ body.focuson #immExit{visibility:hidden}
 
 /* library: covers and shelves */
 #home{padding-bottom:90px}
-.cover{position:relative;aspect-ratio:2/3;border-radius:6px;color:#fff;padding:9px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;gap:6px;box-shadow:0 6px 14px rgba(0,0,0,.18);overflow:hidden;text-align:left}
+.cover{position:relative;aspect-ratio:2/3;border-radius:6px;color:#fff;padding:9px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-start;gap:6px;box-shadow:0 6px 14px rgba(0,0,0,.18);overflow:hidden;text-align:left}
 .cover::after{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:rgba(0,0,0,.14)}
 .cover .k{font-size:8px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.9;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.cover .t{font-family:var(--read);font-weight:600;line-height:1.22;font-size:14px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;flex:1}
-.cover .pb{height:3px;background:rgba(255,255,255,.3);border-radius:2px;overflow:hidden;flex:none}
+.cover .t{font-family:var(--read);font-weight:600;line-height:1.22;font-size:14px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;flex:none} /* not stretched: a stretched clamp shows lines past the "…" */
+.cover .pb{height:3px;background:rgba(255,255,255,.3);border-radius:2px;overflow:hidden;flex:none;margin-top:auto}
 .cover .pb i{display:block;height:100%;background:#fff}
 .cover.sm{width:84px;flex:none}
 .cover.sm .t{font-size:12px}
@@ -387,7 +387,7 @@ button.nbsrc{color:var(--accent);font-weight:600;display:flex;gap:4px;max-width:
 .shead{display:flex;align-items:baseline;justify-content:space-between}
 .shead h2{margin:0;font-size:17px;font-weight:700}
 .shead .cnt{font-weight:500;color:var(--muted);font-size:14px}
-.srow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -20px;padding:2px 20px 10px;scrollbar-width:none}
+.srow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:20px;margin:0 -20px;padding:2px 20px 10px;scrollbar-width:none} /* the snap lands on the page margin, not on the screen edge */
 .tile{width:112px;flex:none;display:flex;flex-direction:column;gap:7px;border:0;background:none;padding:0;color:var(--text);cursor:pointer;scroll-snap-align:start;text-align:left;font:inherit}
 .tile .m{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .tile:focus-visible .cover{outline:2px solid var(--accent);outline-offset:3px}
@@ -787,7 +787,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.33.0';
+const VERSION='2.33.1';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -816,6 +816,12 @@ function isShortTitle(line){
   return line.length<=90&&!/[.!?:;,…]["”’)]?$/.test(line)&&!/^[a-z]/.test(line)&&/[A-Za-zÀ-ÿ0-9]/.test(line);
 }
 /* Blocks: heading (title), subheading (subtitle), section (titles inside the text), paragraph, li. */
+function isPhraseList(lines){
+  if(lines.length<3)return false;
+  if(lines.some(l=>/^(#{1,6}\s|>|\||[-*_]{3,}$)/.test(l)||LIST_RE.test(l)))return false;
+  const caps=lines.slice(1).filter(l=>/^["“'(¿¡]?\p{Lu}/u.test(l)).length;
+  return caps/(lines.length-1)>=0.8;
+}
 function parseDoc(raw){
   const chunks=String(raw).replace(/\r\n?/g,'\n').split(/\n\s*\n/),blocks=[];
   const push=(type,text,extra)=>{
@@ -825,6 +831,9 @@ function parseDoc(raw){
   chunks.forEach(chunk=>{
     const lines=chunk.split('\n').map(l=>l.trim()).filter(Boolean);
     if(!lines.length)return;
+    /* a list of phrases pasted one per line (a review from another app): each line is its own sentence.
+       Text cut into lines (copied from a PDF) rarely qualifies: most of its lines start in lowercase. */
+    if(isPhraseList(lines)){lines.forEach(l=>push('paragraph',l));return}
     let para=[];
     const flush=()=>{if(para.length){push('paragraph',para.join(' '));para=[]}};
     const plain=lines.length===1&&!/^(#{1,6}\s|>|\||[-*_]{3,}$)/.test(lines[0])&&!LIST_RE.test(lines[0]);
