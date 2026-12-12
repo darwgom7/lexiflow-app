@@ -748,12 +748,12 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
     <div class="srcs">
       <button class="src" id="addPaste" type="button"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M9.5 10h5M9.5 13.5h5M9.5 17h3"/></svg><b>Paste</b><span>What you copied</span></button>
       <button class="src" id="addShots" type="button"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9.5 7h5M9.5 10.5h5M9.5 14h3"/></svg><b>Screenshots</b><span>Apps that block copying</span></button>
-      <button class="src" id="addFile" type="button"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><b>File</b><span>.txt or .md</span></button>
+      <button class="src" id="addFile" type="button"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><b>File</b><span>.txt, .md or .epub</span></button>
     </div>
     <p class="msg" id="addMsg" role="status"></p>
     <button class="linkbtn addtype" id="addType" type="button">or type it yourself</button>
     <input id="addShotIn" type="file" accept="image/*" multiple hidden>
-    <input id="addFileIn" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden>
+    <input id="addFileIn" type="file" accept=".txt,.md,.markdown,.epub,text/plain,text/markdown,application/epub+zip" hidden>
   </div>
 </div>
 <div class="scrim" id="scrim" hidden></div>
@@ -787,7 +787,7 @@ div.field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:
 <script>
 (function(){
 'use strict';
-const VERSION='2.33.1';
+const VERSION='2.34.0';
 
 /* ================= pure logic (also loaded by the tests in Node) ================= */
 const ABBR=/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|vs|etc|No)|e\.g|i\.e)\.["”’')\]]*\s*$/;
@@ -1163,6 +1163,8 @@ function collections(){
   return [...m.values()].sort((a,b)=>b.last-a.last);
 }
 const byRecent=list=>list.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+/* a book's chapters keep the book's order; anything else goes most recent first */
+const inOrder=list=>list.length&&list.every(d=>typeof d.ord==='number'&&d.col&&d.col===list[0].col)?list.slice().sort((a,b)=>a.ord-b.ord):byRecent(list);
 function shortMeta(d){return d.done?'Finished':pct(d)?pct(d)+'%':'New'}
 function cover(d,cls){
   const c=el('div','cover'+(cls?' '+cls:''));c.style.background=colorFor(d);
@@ -1194,13 +1196,13 @@ function shelf(name,list,colKey){
   const h=el('div','shead');const t=el('h2',null,name);t.appendChild(el('span','cnt',' '+list.length));h.appendChild(t);
   const all=el('button','linkbtn','See all');all.type='button';all.addEventListener('click',()=>{homeCol=colKey;renderHome();window.scrollTo(0,0)});h.appendChild(all);
   s.appendChild(h);
-  const row=el('div','srow');byRecent(list).forEach(d=>row.appendChild(tile(d)));s.appendChild(row);
+  const row=el('div','srow');inOrder(list).forEach(d=>row.appendChild(tile(d)));s.appendChild(row);
   return s;
 }
 let homeCol; /* undefined = library home, null = all readings, 'name' = one collection, '' = not in a collection */
 function renderCollection(h){
   const all=homeCol===null,none=homeCol==='';
-  const list=byRecent(docs.filter(d=>all?true:none?!d.col:d.col===homeCol));
+  const list=(all||none?byRecent:inOrder)(docs.filter(d=>all?true:none?!d.col:d.col===homeCol));
   const top=el('div','row');
   const back=el('button','linkbtn','‹ Library');back.type='button';back.addEventListener('click',()=>{homeCol=undefined;renderHome()});
   top.appendChild(back);
@@ -1214,7 +1216,8 @@ function renderCollection(h){
   const hd=el('div','stack');hd.style.gap='4px';
   hd.appendChild(el('h1',null,all?'All readings':none?'Other readings':homeCol));
   const fin=list.filter(d=>d.done).length;
-  hd.appendChild(el('p','muted small',list.length+' reading'+(list.length===1?'':'s')+(fin?' · '+fin+' finished':'')));
+  const book=!all&&!none&&list.length&&list.every(d=>typeof d.ord==='number');
+  hd.appendChild(el('p','muted small',list.length+(book?' chapter':' reading')+(list.length===1?'':'s')+(fin?' · '+fin+' finished':'')));
   h.appendChild(hd);
   if((settings.libView||'grid')==='grid'){const g=el('div','grid');list.forEach(d=>g.appendChild(tile(d)));h.appendChild(g)}
   else{const st=el('div','stack');list.forEach(d=>st.appendChild(docCard(d,false)));h.appendChild(st)}
@@ -2856,12 +2859,126 @@ $('addShotIn').addEventListener('change',e=>{readShots(e.target.files,'new');e.t
 $('addFile').addEventListener('click',()=>{if(!ADD.busy)$('addFileIn').click()});
 $('addFileIn').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(/\.epub$/i.test(f.name)||f.type==='application/epub+zip'){importEpub(f);return}
   if(f.size>2e6){addMsg('That file is too big. Try one under 2 MB.');return}
-  if(!/\.(txt|md|markdown)$/i.test(f.name)&&!/^text\//.test(f.type||'')){addMsg('LexiFlow opens .txt and .md files for now.');return}
+  if(!/\.(txt|md|markdown)$/i.test(f.name)&&!/^text\//.test(f.type||'')){addMsg('LexiFlow opens .txt, .md and .epub files.');return}
   const t=await f.text();if(!t.trim()){addMsg('That file is empty.');return}
   const a=autoTitle(t);
   if(a.from==='start')createReading(t,titleFromName(f.name));else createReading(a.text,a.title);
 });
+
+/* ---------- EPUB: a book comes in as a collection, one reading per chapter ----------
+   An EPUB is a zip of web pages. The browser unzips it by itself (no library), the book's own table of contents
+   says where each chapter starts, and the parts that are not the book (cover, contents, Project Gutenberg's
+   header and licence) stay out, so the voice never reads them. */
+async function unzipEpub(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf),dec=new TextDecoder();
+  let e=-1;for(let i=u8.length-22;i>=Math.max(0,u8.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+  if(e<0)throw new Error('This file is not a valid EPUB.');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files=new Map();
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),size=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    files.set(dec.decode(u8.subarray(p+46,p+46+nl)),{method,size,off});p+=46+nl+xl+cl;
+  }
+  const text=async name=>{
+    const f=files.get(name);if(!f)return null;
+    const start=f.off+30+dv.getUint16(f.off+26,true)+dv.getUint16(f.off+28,true),raw=u8.subarray(start,start+f.size);
+    if(f.method===0)return dec.decode(raw);
+    if(f.method!==8||typeof DecompressionStream==='undefined')throw new Error('This browser can\'t open this EPUB.');
+    return dec.decode(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  };
+  return {files,text};
+}
+const epubPath=(base,href)=>{
+  const out=(base?base.split('/'):[]).concat(decodeURIComponent(href.split('#')[0]).split('/')),st=[];
+  out.forEach(x=>{if(x==='..')st.pop();else if(x&&x!=='.')st.push(x)});return st.join('/');
+};
+const epubDir=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):'';
+const xmlDoc=(t,type)=>{let d=new DOMParser().parseFromString(t,type||'application/xml');if(d.getElementsByTagName('parsererror').length)d=new DOMParser().parseFromString(t,'text/html');return d};
+const byTag=(d,tag)=>[...d.getElementsByTagNameNS('*',tag)];
+/* ALL CAPS chapter names read better in title case */
+const SMALLW=/^(a|an|and|as|at|but|by|for|from|in|into|nor|of|on|or|the|to|with)$/i;
+const titleCase=t=>t.toLowerCase().split(' ').map((w,i,a)=>i&&i<a.length-1&&SMALLW.test(w.replace(/[^\p{L}]/gu,''))?w:w.replace(/\p{L}/u,c=>c.toUpperCase())).join(' ');
+const niceLabel=t=>{t=String(t||'').replace(/\s+/g,' ').replace(/[.:]+$/,'').trim();
+  return t&&t===t.toUpperCase()&&/[A-Z]/.test(t)?titleCase(t):t};
+/* book titles often come all lowercase after the first word (Project Gutenberg): give them a title's capitals */
+const bookTitle=t=>{t=niceLabel(t);return t&&!/\p{Lu}.*\s\p{Lu}/u.test(t)?titleCase(t):t};
+const EPUB_SKIP=/^(cover|title\s*page|contents|table of contents|copyright|the full project gutenberg licen[cs]e|project gutenberg|colophon|about this (e)?book)\b/i;
+async function readEpub(file){
+  const z=await unzipEpub(await file.arrayBuffer());
+  const cont=await z.text('META-INF/container.xml');if(!cont)throw new Error('This file is not a valid EPUB.');
+  const rf=byTag(xmlDoc(cont),'rootfile')[0],opfPath=rf&&rf.getAttribute('full-path');if(!opfPath)throw new Error('This EPUB has no table of contents.');
+  const opf=xmlDoc(await z.text(opfPath)),base=epubDir(opfPath);
+  const meta=tag=>{const n=byTag(opf,tag)[0];return n?n.textContent.trim():''};
+  const items=new Map();byTag(opf,'item').forEach(it=>items.set(it.getAttribute('id'),{href:epubPath(base,it.getAttribute('href')||''),props:it.getAttribute('properties')||'',type:it.getAttribute('media-type')||''}));
+  const spineEl=byTag(opf,'spine')[0];
+  const spine=byTag(opf,'itemref').filter(r=>r.getAttribute('linear')!=='no').map(r=>items.get(r.getAttribute('idref'))).filter(it=>it&&/html/.test(it.type)).map(it=>it.href);
+  /* the book's table of contents: EPUB 3 nav, else EPUB 2 ncx; top level only */
+  let toc=[];
+  const nav=[...items.values()].find(it=>/\bnav\b/.test(it.props));
+  if(nav){
+    const d=xmlDoc(await z.text(nav.href),'application/xhtml+xml'),navs=byTag(d,'nav');
+    const n=navs.find(x=>/toc/.test(x.getAttribute('epub:type')||x.getAttributeNS('http://www.idpf.org/2007/ops','type')||''))||navs[0];
+    const ol=n&&byTag(n,'ol')[0];
+    if(ol)[...ol.children].forEach(li=>{const a=byTag(li,'a')[0];if(a&&a.getAttribute('href'))toc.push({label:a.textContent,href:a.getAttribute('href'),dir:epubDir(nav.href)})});
+  }
+  if(!toc.length){
+    const ncxId=spineEl&&spineEl.getAttribute('toc'),ncx=ncxId?items.get(ncxId):[...items.values()].find(it=>/ncx/.test(it.type));
+    if(ncx){const d=xmlDoc(await z.text(ncx.href)),map=byTag(d,'navMap')[0];
+      if(map)[...map.children].filter(x=>x.localName==='navPoint').forEach(np=>{const t=byTag(np,'text')[0],c=byTag(np,'content')[0];if(t&&c)toc.push({label:t.textContent,href:c.getAttribute('src'),dir:epubDir(ncx.href)})})}
+  }
+  toc=toc.map(t=>({label:t.label.replace(/\s+/g,' ').trim(),file:epubPath(t.dir,t.href),frag:decodeURIComponent((t.href.split('#')[1]||''))})).filter(t=>t.label&&!EPUB_SKIP.test(t.label));
+  /* walk the book in reading order, marking where each chapter starts */
+  let html='';const MK=k=>'⁣LEXICH'+k+'⁣';
+  for(const href of spine){
+    const src=await z.text(href);if(!src)continue;
+    const d=xmlDoc(src,'application/xhtml+xml'),body=d.body||byTag(d,'body')[0];if(!body)continue;
+    toc.forEach((t,k)=>{
+      if(t.file!==href)return;
+      const m=d.createElement('p');m.textContent=MK(k);
+      const at=t.frag?(d.getElementById(t.frag)||d.querySelector('[name="'+CSS.escape(t.frag)+'"]')):null;
+      if(t.frag&&!at)return;
+      const blk=at&&at.closest('h1,h2,h3,h4,h5,h6,p,li,blockquote,div,section,article');
+      if(!blk||blk===body)body.insertBefore(m,body.firstChild);else blk.parentNode.insertBefore(m,blk);
+    });
+    body.querySelectorAll('#pg-header,#pg-footer,[id^="pg-"],.pg-boilerplate,nav,script,style').forEach(x=>x.remove());
+    html+='<div>'+body.innerHTML+'</div>';
+  }
+  const text=htmlToText(html);
+  const parts=text.split(/⁣LEXICH(\d+)⁣/);
+  let chapters=[];
+  for(let i=1;i<parts.length;i+=2){
+    const t=toc[+parts[i]],body=(parts[i+1]||'').replace(/^\s+|\s+$/g,'');
+    if(t&&body.replace(/^#+.*$/m,'').trim().length>=120)chapters.push({title:niceLabel(t.label),raw:body});
+  }
+  if(!chapters.length){const all=text.replace(/⁣LEXICH\d+⁣/g,'').trim();if(all)chapters=[{title:'',raw:all}]}
+  return {title:bookTitle(meta('title'))||titleFromName(file.name.replace(/\.epub$/i,'')),author:meta('creator'),chapters};
+}
+async function importEpub(f){
+  if(f.size>25e6){addMsg('That book is too big. Try one under 25 MB.');return}
+  addBusy(true);addMsg('Opening the book…',true);
+  try{
+    const b=await readEpub(f);
+    const total=b.chapters.reduce((n,c)=>n+c.raw.length,0);
+    if(!total){addMsg('No text was found in that book.');return}
+    if(total>3e6){addMsg('That book is too long for LexiFlow for now.');return}
+    /* the collection is the book; a second copy gets its own name */
+    let col=b.title.slice(0,40).trim(),n=2;const base=col;
+    while(docs.some(d=>d.col===col))col=(base.slice(0,36)+' ('+(n++)+')');
+    const now=Date.now();
+    b.chapters.forEach((c,i)=>{
+      let raw=c.raw.replace(/\n{3,}/g,'\n\n'),title=c.title||(b.chapters.length>1?'Part '+(i+1):b.title);
+      const first=raw.split('\n')[0].replace(/^#+\s*/,'').replace(/[.:]+$/,'').trim();
+      if(first.toLowerCase()===title.toLowerCase())raw=raw.split('\n').slice(1).join('\n').trim()||raw;
+      docs.push({id:'d'+(now+i).toString(36)+i,title:title.slice(0,90),raw,custom:true,bi:0,ms:0,nb:0,updatedAt:now-i,col,ord:i+1,sub:i===0&&b.author?b.author.replace(/,\s*\d{4}.*$/,'').replace(/^([^,]+),\s*(.+)$/,'$2 $1'):undefined});
+    });
+    saveDocs();closeAdd(true);
+    settings.homeTab='library';saveSettings();homeCol=col;renderHome();show('home');window.scrollTo(0,0);
+    note(b.chapters.length+(b.chapters.length===1?' reading':' chapters')+' from "'+b.title+'"');
+  }catch(e){addMsg(e.message||'That book could not be opened.')}
+  finally{addBusy(false)}
+}
 
 /* ---------- meanings: hold a word, or hold and drag across a phrase ----------
    LexiFlow's own popup (the phone's selection bar is turned off on the text): Azure Translator suggests,
